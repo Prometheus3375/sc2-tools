@@ -4,7 +4,7 @@ from os import PathLike, fspath
 from pathlib import Path
 from subprocess import CompletedProcess, run
 
-__all__ = 'SC2MapExtractor',
+__all__ = 'MapExtractor',
 
 BATTLE_NET_CACHE_DIR = 'C:\\ProgramData\\Blizzard Entertainment\\Battle.net\\Cache'
 GAME_STRINGS_FILENAME = 'GameStrings.txt'
@@ -12,7 +12,7 @@ GAME_STRINGS_FILEPATH = f'enUS.SC2Data/LocalizedData/{GAME_STRINGS_FILENAME}'
 PATTERN_VALID_MAP_HASH = re.compile(r'[0-9a-f]{64}')
 
 
-class SC2MapExtractor:
+class MapExtractor:
     """
     A class for locating StarCraft 2 maps in Battle.net cache and extracting their contests.
     """
