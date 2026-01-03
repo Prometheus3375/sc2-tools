@@ -1,10 +1,12 @@
+__all__ = 'MapExtractor',
+
 import re
 from collections.abc import Iterator
-from os import PathLike, fspath
+from os import fspath
 from pathlib import Path
 from subprocess import CompletedProcess, run
 
-__all__ = 'MapExtractor',
+from common.types import AnyPath
 
 BATTLE_NET_CACHE_DIR = 'C:\\ProgramData\\Blizzard Entertainment\\Battle.net\\Cache'
 GAME_STRINGS_FILENAME = 'GameStrings.txt'
@@ -20,10 +22,10 @@ class MapExtractor:
 
     def __init__(
             self,
-            mpq_editor_exe: str | PathLike[str],
+            mpq_editor_exe: AnyPath,
             /,
-            working_dir: str | PathLike[str],
-            bnet_cache_dir: str | PathLike[str] = BATTLE_NET_CACHE_DIR,
+            working_dir: AnyPath,
+            bnet_cache_dir: AnyPath = BATTLE_NET_CACHE_DIR,
             ) -> None:
         """
         :param mpq_editor_exe: Path to the executable file of MPQ Editor.
@@ -47,12 +49,12 @@ class MapExtractor:
 
     def extract_map_contents(
             self,
-            filepath: str | PathLike[str],
+            filepath: AnyPath,
             file_to_extract: str,
             /,
             *,
-            target_dir: str | PathLike[str] | None = None,
-            listfile: str | PathLike[str] | None = None,
+            target_dir: AnyPath | None = None,
+            listfile: AnyPath | None = None,
             fp: bool = True,
             lower: bool = False,
             open_console: bool = False,
@@ -145,7 +147,7 @@ class MapExtractor:
 
     def extract_map_by_hash(self, hash_: str, /) -> Path | None:
         """
-        Extracts all files of the map with the given hash
+        Extracts all files of the map with the given hash to the working directory
         and returns the path to the directory with these files.
 
         Return ``None`` if there is no map with such hash or the extraction process failed.
