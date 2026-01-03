@@ -7,7 +7,8 @@ from subprocess import CompletedProcess, run
 __all__ = 'SC2MapExtractor',
 
 BATTLE_NET_CACHE_DIR = 'C:\\ProgramData\\Blizzard Entertainment\\Battle.net\\Cache'
-DEFAULT_GAME_STRINGS_FILE = 'enUS.SC2Data/LocalizedData/GameStrings.txt'
+GAME_STRINGS_FILENAME = 'GameStrings.txt'
+GAME_STRINGS_FILEPATH = f'enUS.SC2Data/LocalizedData/{GAME_STRINGS_FILENAME}'
 PATTERN_VALID_MAP_HASH = re.compile(r'[0-9a-f]{64}')
 
 
@@ -119,11 +120,12 @@ class SC2MapExtractor:
         result = {}
         for path in self.iterate_over_downloaded_maps():
             target_dir = self._working_dir
-            final_path = target_dir / DEFAULT_GAME_STRINGS_FILE
+            final_path = target_dir / GAME_STRINGS_FILENAME
             process = self.extract_map_contents(
                 path,
-                DEFAULT_GAME_STRINGS_FILE,
+                GAME_STRINGS_FILEPATH,
                 target_dir=target_dir,
+                fp=False,
                 )
             if process.returncode == 0 and final_path.is_file():
                 name = None
