@@ -1,6 +1,6 @@
 __all__ = 'StringField', 'StringsMapping'
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from typing import Self
 
@@ -36,26 +36,34 @@ class StringsMapping(dict[str, Self | StringField]):
 
             # Skip unknown types
 
-    @classmethod
-    def from_file(cls, path: AnyPath, /) -> Self:
+    def update_from_lines(self, lines: Iterable[str], /) -> None:
         """
-        Creates a mapping from the given string file.
+        Update this mapping using the given text lines.
+        """
+        for line in lines:
+            name, _, value = line.partition('=')
+            value, _, comment = value.partition('///')
+            *parts, last = name.split('/')
+            mapping = self
+            for part in parts:
+                next_ = mapping.get(part)
+                if next_ is None:
+                    mapping[part] = next_ = self.__class__()
+
+                mapping = next_
+
+            mapping[last] = StringField(value.rstrip(), comment.strip())
+
+    @classmethod
+    def from_files(cls, /, *filepaths: AnyPath) -> Self:
+        """
+        Creates an empty mapping and then updates it
+        using the contents of the given files in the given order.
         """
         self = cls()
-        with open(path, encoding='utf-8-sig') as f:
-            for line in f:
-                name, _, value = line.partition('=')
-                value, _, comment = value.partition('///')
-                *parts, last = name.split('/')
-                mapping = self
-                for part in parts:
-                    next_ = mapping.get(part)
-                    if next_ is None:
-                        mapping[part] = next_ = cls()
-
-                    mapping = next_
-
-                mapping[last] = StringField(value.rstrip(), comment.strip())
+        for path in filepaths:
+            with open(path, encoding='utf-8-sig') as f:
+                self.update_from_lines(f)
 
         return self
 
