@@ -772,7 +772,7 @@ class _ParserDefinition:
 
     def p_struct(self, p: YaccProduction, /) -> None:
         """
-        struct : STRUCT NAME LC members RC
+        struct : STRUCT NAME LC members RC SEMI
         """
         p[0] = Struct(p[2], p[4])
 
