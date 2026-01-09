@@ -170,19 +170,35 @@ class PExpression(Node):
     expression: Expression
 
 
-type SimpleStatement = Assignment | Expression
+class EmptyType(Node):
+    """
+    Empty statement.
+    """
+    __slots__ = ()
+
+    def __init__(self, /) -> None:
+        raise TypeError(f'cannot instantiate type {EmptyType.__qualname__!r}')
+
+    def __repr__(self, /) -> str:
+        return 'Empty'
+
+
+Empty = object.__new__(EmptyType)
+
+
+type Evaluation = EmptyType | Assignment | Expression
 
 
 @dataclass(slots=True)
-class TerminatedStatement(Node):
+class TerminatedEvaluation(Node):
     """
     Simple statement with a semicolon.
     """
-    value: SimpleStatement
+    value: Evaluation
 
 
 type CompleteStatement = (
-        TerminatedStatement
+        TerminatedEvaluation
         | Variable
         | Scope
         | If
@@ -228,9 +244,9 @@ class For(Node):
     """
     For statement.
     """
-    init_clause: SimpleStatement
-    condition: Expression
-    iter_clause: SimpleStatement
+    init_clause: Evaluation
+    condition: Evaluation
+    iter_clause: Evaluation
     statement: CompleteStatement
 
 
@@ -444,10 +460,17 @@ class _ParserDefinition:
 
     start = 'global_statements'
 
+    # region Parsing rules
+    def p_empty(self, p: YaccProduction, /) -> None:
+        """
+        empty :
+        """
+        p[0] = Empty
+
     def p_init_list(self, p: YaccProduction, /) -> None:
         """
         global_statements : global_statement
-        statements : complete_statement
+        statements : statement
         indexes : index
         def_arguments : var_simple
         call_arguments : expression
@@ -458,7 +481,7 @@ class _ParserDefinition:
     def p_list_append(self, p: YaccProduction, /) -> None:
         """
         global_statements : global_statements global_statement
-        statements : statements complete_statement
+        statements : statements statement
         indexes : indexes index
         members : members member
         """
@@ -626,52 +649,47 @@ class _ParserDefinition:
         """
         p[0] = PExpression(p[1])
 
-    def p_empty(self, p: YaccProduction, /) -> None:
+    def p_evaluation(self, p: YaccProduction, /) -> None:
         """
-        empty :
-        """
-
-    def p_simple_statement(self, p: YaccProduction, /) -> None:
-        """
-        simple_statement : empty
-                         | assignment
-                         | expression
+        evaluation : empty
+                   | assignment
+                   | expression
         """
         p[0] = p[1]
 
-    def p_complete_statement(self, p: YaccProduction, /) -> None:
+    def p_statement(self, p: YaccProduction, /) -> None:
         """
-        complete_statement : variable
-                           | scope
-                           | if
-                           | while
-                           | do_while
-                           | for
+        statement : variable
+                  | scope
+                  | if
+                  | while
+                  | do_while
+                  | for
         """
         p[0] = p[1]
 
-    def p_terminate_simple_statement(self, p: YaccProduction, /) -> None:
+    def p_terminated_evaluation(self, p: YaccProduction, /) -> None:
         """
-        complete_statement : simple_statement SEMI
+        statement : evaluation SEMI
         """
-        p[0] = TerminatedStatement(p[1])
+        p[0] = TerminatedEvaluation(p[1])
 
     def p_break_continue_statement(self, p: YaccProduction, /) -> None:
         """
-        complete_statement : BREAK SEMI
-                           | CONTINUE SEMI
+        statement : BREAK SEMI
+                  | CONTINUE SEMI
         """
         p[0] = BreakContinue(p[1])
 
     def p_return_statement_simple(self, p: YaccProduction, /) -> None:
         """
-        complete_statement : RETURN SEMI
+        statement : RETURN SEMI
         """
         p[0] = Return()
 
     def p_return_statement(self, p: YaccProduction, /) -> None:
         """
-        complete_statement : RETURN expression SEMI
+        statement : RETURN expression SEMI
         """
         p[0] = Return(p[2])
 
@@ -683,31 +701,31 @@ class _ParserDefinition:
 
     def p_if(self, p: YaccProduction, /) -> None:
         """
-        if : IF LP expression RP complete_statement
+        if : IF LP expression RP statement
         """
         p[0] = If(p[3], p[5])
 
     def p_if_else(self, p: YaccProduction, /) -> None:
         """
-        if : IF LP expression RP complete_statement ELSE complete_statement
+        if : IF LP expression RP statement ELSE statement
         """
         p[0] = If(p[3], p[5], p[7])
 
     def p_while(self, p: YaccProduction, /) -> None:
         """
-        while : WHILE LP expression RP complete_statement
+        while : WHILE LP expression RP statement
         """
         p[0] = While(p[3], p[5])
 
     def p_do_while(self, p: YaccProduction, /) -> None:
         """
-        do_while : DO complete_statement WHILE LP expression RP
+        do_while : DO statement WHILE LP expression RP
         """
         p[0] = While(statement=p[2], condition=p[5], at_least_once=True)
 
     def p_for(self, p: YaccProduction, /) -> None:
         """
-        for : FOR LP simple_statement SEMI expression SEMI simple_statement RP complete_statement
+        for : FOR LP evaluation SEMI evaluation SEMI evaluation RP statement
         """
         p[0] = For(
             init_clause=p[3],
@@ -764,6 +782,8 @@ class _ParserDefinition:
                | var_array SEMI
         """
         p[0] = p[1]
+
+    # endregion
 
 
 if __name__ == '__main__':
