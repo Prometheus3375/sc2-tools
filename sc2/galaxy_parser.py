@@ -290,14 +290,12 @@ def token_loc(t: LexToken, data: str, /) -> str:
 
 # noinspection PySingleQuotedDocstring,PyMethodMayBeStatic
 class _ParserDefinition:
-    # __slots__ = 'lexer', 'parser', '__dict__'
-
     def __init__(self, /) -> None:
         for k, v in self.simple_tokens.items():
             setattr(self, f't_{k}', v)
 
-        self.lexer = lex(object=self)
-        self.parser = yacc(module=self)
+        self._lexer = lex(object=self)
+        self._parser = yacc(module=self)
 
     def parse(self, text: str, /) -> GlobalStatements:
         return self.parser.parse(text, lexer=self.lexer)
@@ -391,11 +389,11 @@ class _ParserDefinition:
     # noinspection PyPep8Naming
     def t_NEWLINE(self, t: LexToken, /) -> None:
         r'\n+'
-        self.lexer.lineno += len(t.value)
+        self._lexer.lineno += len(t.value)
 
     def t_error(self, t: LexToken, /) -> None:
-        logger.error(f'Invalid token {t.value!r} at {token_loc(t, self.lexer.lexdata)}')
-        self.lexer.skip(len(t.value))
+        logger.error(f'Invalid token {t.value!r} at {token_loc(t, self._lexer.lexdata)}')
+        self._lexer.skip(len(t.value))
 
     grammar = """
         global_statements : global_statement
@@ -507,7 +505,7 @@ class _ParserDefinition:
             return
 
         logger.error(f'Syntax error at {token_loc(t, self.lexer.lexdata)}')
-        self.parser.errok()
+        self._parser.errok()
 
     start = 'global_statements'
 
