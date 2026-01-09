@@ -297,8 +297,20 @@ class _ParserDefinition:
         self._lexer = lex(object=self)
         self._parser = yacc(module=self)
 
-    def parse(self, text: str, /) -> GlobalStatements:
-        return self.parser.parse(text, lexer=self.lexer)
+    def parse(
+            self,
+            text: str,
+            /,
+            *,
+            debug: bool = False,
+            tracking: bool = False,
+            ) -> GlobalStatements:
+        return self._parser.parse(
+            text,
+            self._lexer,
+            debug=debug,
+            tracking=tracking,
+            )
 
     reserved = {
         'null':     'NULL',
