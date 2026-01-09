@@ -1,5 +1,8 @@
 # Project
 /.data/
+/sc2/parser.out
+/sc2/parsetab.py
 
 # Python
+/.venv/
 __pycache__/
