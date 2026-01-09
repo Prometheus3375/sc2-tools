@@ -42,7 +42,7 @@ class Variable(Node):
     """
     Completed variable declaration.
     """
-    value: VarSimple | VarArray | VarConst
+    value: VarSimple | VarArray | VarAssign
 
 
 @dataclass(slots=True)
@@ -62,18 +62,17 @@ class VarArray(Node):
     type_name: str
     indexes: Indexes
     identifier: str
-    terminated: bool = False
 
 
 @dataclass(slots=True)
-class VarConst(Node):
+class VarAssign(Node):
     """
-    Const declaration.
+    Variable declaration with a value.
     """
     type_name: str
     identifier: str
     value: Expression
-    terminated: bool = False
+    is_const: bool = False
 
 
 type Indexes = list[Index]
@@ -494,7 +493,7 @@ class _ParserDefinition:
         """
         variable : var_simple SEMI
                  | var_array SEMI
-                 | var_const SEMI
+                 | var_assign SEMI
         """
         p[0] = Variable(p[1])
 
@@ -510,11 +509,17 @@ class _ParserDefinition:
         """
         p[0] = VarArray(p[1], p[2], p[3])
 
+    def p_var_assign(self, p: YaccProduction, /) -> None:
+        """
+        var_assign : NAME NAME ASSIGN_SIMPLE expression
+        """
+        p[0] = VarAssign(p[1], p[2], p[4])
+
     def p_var_const(self, p: YaccProduction, /) -> None:
         """
-        var_const : CONST NAME NAME ASSIGN_SIMPLE expression
+        var_assign : CONST NAME NAME ASSIGN_SIMPLE expression
         """
-        p[0] = VarConst(p[2], p[3], p[5])
+        p[0] = VarAssign(p[2], p[3], p[5], is_const=True)
 
     def p_index(self, p: YaccProduction, /) -> None:
         """
