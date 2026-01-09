@@ -4,7 +4,7 @@ from os.path import dirname
 
 import ply
 from ply.lex import LexToken, lex
-from ply.yacc import YaccProduction, yacc
+from ply.yacc import YaccProduction, YaccSymbol, yacc
 
 logger = getLogger(__name__)
 lex_logger = getLogger(ply.lex.__name__)
@@ -459,7 +459,23 @@ class _ParserDefinition:
             logger.info(f'EOF is reached')
             return
 
-        logger.error(f'Syntax error at {token_loc(t, self.lexer.lexdata)}')
+        last = self._parser.symstack[-1]
+        if isinstance(last, YaccSymbol):
+            msg = f'Last symbol in the stack is {last.type!r}'
+            if hasattr(last, 'value'):
+                value = repr(last.value)
+                if len(value) > ply.yacc.resultlimit:
+                    p1_end = ply.yacc.resultlimit // 2
+                    p2_start = p1_end - ply.yacc.resultlimit
+                    value = f'{value[:p1_end]} ... {value[p2_start:]}'
+                msg = f'{msg} with value {value}'
+        else:
+            msg = f'Last element in the stack is {last!r}'
+
+        logger.error(
+            f'Unexpected token {t.type!r} with value {t.value!r} '
+            f'at {token_loc(t, self._lexer.lexdata)}. {msg}',
+            )
         self._parser.errok()
 
     start = 'global_statements'
