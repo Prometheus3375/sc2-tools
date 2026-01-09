@@ -10,12 +10,6 @@ logger = getLogger(__name__)
 lex_logger = getLogger(ply.lex.__name__)
 yacc_logger = getLogger(ply.yacc.__name__)
 
-THIS_DIR = dirname(__file__)
-MODULE_LEXER_TABLES = 'lextab'
-MODULE_PARSER_TABLES = 'parsetab'
-PARSER_DEBUG_FILE = 'parser.out'
-LOG_FILE = 'galaxy_parser.log'
-
 
 # region AST parts
 class Node:
@@ -296,6 +290,11 @@ class Struct(Node):
 # endregion
 
 
+THIS_DIR = dirname(__file__)
+MODULE_PARSER_TABLES = 'parsetab'
+PARSER_DEBUG_FILE = 'parser.out'
+
+
 def token_loc(t: LexToken, data: str, /) -> str:
     """
     Find location of the given token in the given data.
@@ -306,33 +305,33 @@ def token_loc(t: LexToken, data: str, /) -> str:
 
 # noinspection PySingleQuotedDocstring,PyMethodMayBeStatic
 class _ParserDefinition:
-    def __init__(self, /, *, recreate_tables: bool = False, debug: bool = False) -> None:
-        if recreate_tables:
-            from pathlib import Path
-
-            Path(THIS_DIR, f'{MODULE_LEXER_TABLES}.py').unlink(True)
-            Path(THIS_DIR, f'{MODULE_PARSER_TABLES}.py').unlink(True)
-
+    def __init__(self, /, *, debug: bool = False) -> None:
         for k, v in self.simple_tokens.items():
             setattr(self, f't_{k}', v)
 
         self._lexer = lex(
             module=self,
             debug=debug,
-            lextab=MODULE_LEXER_TABLES,
-            optimize=True,
-            outputdir=THIS_DIR,
+            # While optimize flag enables saving lexer tables to a module,
+            # it also disables various validations (ply/lex.py:359 and ply/lex.py:907).
+            # With this flag set to False, no module is created,
+            # and hence, arguments 'lextab' and 'outputdir' are not used.
+            optimize=False,
             debuglog=lex_logger,
             errorlog=lex_logger,
             )
         self._parser = yacc(
             module=self,
             debug=debug,
+            # Optimize flag is useless because
+            # existing parser tables are still read even if this flag is set.
+            # Instead, this flag prevents signature validation which is important.
+            optimize=False,
             tabmodule=MODULE_PARSER_TABLES,
-            optimize=True,
             debugfile=PARSER_DEBUG_FILE,
             outputdir=THIS_DIR,
-            # debuglog=yacc_logger,  Use default logger to create PARSER_DEBUG_FILE
+            # Use default logger for debug to create PARSER_DEBUG_FILE.
+            # debuglog=yacc_logger,
             errorlog=yacc_logger,
             )
 
