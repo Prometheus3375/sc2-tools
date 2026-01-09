@@ -1,11 +1,20 @@
 from dataclasses import dataclass
 from logging import getLogger
+from os.path import dirname
 
+import ply
 from ply.lex import LexToken, lex
 from ply.yacc import YaccProduction, yacc
 
 logger = getLogger(__name__)
+lex_logger = getLogger(ply.lex.__name__)
+yacc_logger = getLogger(ply.yacc.__name__)
 
+THIS_DIR = dirname(__file__)
+MODULE_LEXER_TABLES = 'lextab'
+MODULE_PARSER_TABLES = 'parsetab'
+PARSER_DEBUG_FILE = 'parser.out'
+LOG_FILE = 'galaxy_parser.log'
 
 
 # region AST parts
@@ -284,12 +293,35 @@ def token_loc(t: LexToken, data: str, /) -> str:
 
 # noinspection PySingleQuotedDocstring,PyMethodMayBeStatic
 class _ParserDefinition:
-    def __init__(self, /) -> None:
+    def __init__(self, /, *, recreate_tables: bool = False, debug: bool = False) -> None:
+        if recreate_tables:
+            from pathlib import Path
+
+            Path(THIS_DIR, f'{MODULE_LEXER_TABLES}.py').unlink(True)
+            Path(THIS_DIR, f'{MODULE_PARSER_TABLES}.py').unlink(True)
+
         for k, v in self.simple_tokens.items():
             setattr(self, f't_{k}', v)
 
-        self._lexer = lex(object=self)
-        self._parser = yacc(module=self)
+        self._lexer = lex(
+            module=self,
+            debug=debug,
+            lextab=MODULE_LEXER_TABLES,
+            optimize=True,
+            outputdir=THIS_DIR,
+            debuglog=lex_logger,
+            errorlog=lex_logger,
+            )
+        self._parser = yacc(
+            module=self,
+            debug=debug,
+            tabmodule=MODULE_PARSER_TABLES,
+            optimize=True,
+            debugfile=PARSER_DEBUG_FILE,
+            outputdir=THIS_DIR,
+            # debuglog=yacc_logger,  Use default logger to create PARSER_DEBUG_FILE
+            errorlog=yacc_logger,
+            )
 
     def parse(
             self,
@@ -299,12 +331,13 @@ class _ParserDefinition:
             debug: bool = False,
             tracking: bool = False,
             ) -> GlobalStatements:
-        return self._parser.parse(
-            text,
-            self._lexer,
-            debug=debug,
-            tracking=tracking,
-            )
+        if debug:
+            return self._parser.parsedebug(text, self._lexer, debug=yacc_logger, tracking=tracking)
+
+        if tracking:
+            return self._parser.parseopt(text, self._lexer, debug=False, tracking=True)
+
+        return self._parser.parseopt_notrack(text, self._lexer)
 
     reserved = {
         'null':     'NULL',
