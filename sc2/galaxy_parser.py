@@ -7,6 +7,8 @@ from ply.yacc import YaccProduction, yacc
 logger = getLogger(__name__)
 
 
+
+# region AST parts
 class Node:
     """
     Base class for all members of abstract syntax tree.
@@ -160,17 +162,6 @@ class PExpression(Node):
     expression: Expression
 
 
-# @dataclass(slots=True)
-# class _EmptyType(Node):
-#     """
-#     Empty statement.
-#     """
-#     def __init__(self, /) -> None:
-#         raise TypeError(f'cannot instantiate type {_EmptyType.__qualname__!r}')
-#
-#
-# Empty = object.__new__(_EmptyType)
-
 type SimpleStatement = Assignment | Expression
 
 
@@ -278,6 +269,9 @@ class Struct(Node):
     """
     identifier: str
     members: list[VarSimple | VarArray]
+
+
+# endregion
 
 
 def token_loc(t: LexToken, data: str, /) -> str:
