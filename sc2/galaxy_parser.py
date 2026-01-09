@@ -486,7 +486,7 @@ class _ParserDefinition:
 
     def p_include(self, p: YaccProduction, /) -> None:
         """
-        include : INCLUDE STRING SEMI
+        include : INCLUDE STRING
         """
         p[0] = Include(p[2])
 
