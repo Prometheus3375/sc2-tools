@@ -597,7 +597,7 @@ class _ParserDefinition:
         """
         index : LB expression RB
         """
-        p[0] = Index(p[1])
+        p[0] = Index(p[2])
 
     def p_assignment(self, p: YaccProduction, /) -> None:
         """
