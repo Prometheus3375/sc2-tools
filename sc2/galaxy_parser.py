@@ -389,7 +389,8 @@ class _ParserDefinition:
         'LE':            r'<=',
         'ASSIGN_SIMPLE': r'=',
         'ASSIGN_OP':     r'(?:[-+*/%&|^]|<<|>>)=',
-        'INT':           r'-?(?:0x)?\d+',
+        'INT_DEC':       r'-?\d+',
+        'INT_HEX':       r'-?0x[0-9a-fA-F]+',
         'FLOAT':         r'-?(?:\d+\.\d*|\d*\.\d+)',
         'STRING':        r'"(?:[^\\\n]|\\.)*?"',
         }
@@ -554,7 +555,8 @@ class _ParserDefinition:
 
     def p_literal(self, p: YaccProduction, /) -> None:
         """
-        literal : INT
+        literal : INT_DEC
+                | INT_HEX
                 | FLOAT
                 | STRING
         """
