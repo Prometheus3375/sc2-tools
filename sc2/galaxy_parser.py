@@ -643,11 +643,11 @@ class _ParserDefinition:
         """
         p[0] = BinaryExpression(p[1], p[2], p[3])
 
-    def p_expression_p(self, p: YaccProduction, /) -> None:
+    def p_expression_paren(self, p: YaccProduction, /) -> None:
         """
         expression : LP expression RP
         """
-        p[0] = PExpression(p[1])
+        p[0] = PExpression(p[2])
 
     def p_evaluation(self, p: YaccProduction, /) -> None:
         """
