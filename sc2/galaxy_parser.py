@@ -699,6 +699,12 @@ class _ParserDefinition:
         """
         p[0] = Scope(p[2])
 
+    def p_scope_empty(self, p: YaccProduction, /) -> None:
+        """
+        scope : LC RC
+        """
+        p[0] = Scope([])
+
     def p_if(self, p: YaccProduction, /) -> None:
         """
         if : IF LP expression RP statement
