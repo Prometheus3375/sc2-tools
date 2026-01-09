@@ -184,8 +184,6 @@ class EmptyType(Node):
 
 
 Empty = object.__new__(EmptyType)
-
-
 type Evaluation = EmptyType | Assignment | Expression
 
 
@@ -354,6 +352,7 @@ class _ParserDefinition:
 
         return self._parser.parseopt_notrack(text, self._lexer)
 
+    # region Lexer tokens
     reserved = {
         'null':     'NULL',
         'true':     'TRUE',
@@ -412,6 +411,7 @@ class _ParserDefinition:
         }
 
     precedence = (
+        # https://en.cppreference.com/w/c/language/operator_precedence.html
         ('left', 'COMMA'),
         ('right', 'ASSIGN_SIMPLE', 'ASSIGN_OP'),
         ('left', 'L_OR'),
@@ -425,7 +425,10 @@ class _ParserDefinition:
         ('left', 'PLUS', 'MINUS'),
         ('left', 'MUL', 'DIV', 'MOD'),
         ('right', 'L_NOT', 'B_NOT', 'UNARY'),
-        ('left', 'LC', 'RC', 'LB', 'RB', 'LP', 'RP', 'DOT'),
+        # ('left', 'LC', 'RC', 'LB', 'RB', 'LP', 'RP', 'DOT'),
+        ('left', 'RP', 'DOT'),
+        # Required for proper if-else parsing.
+        ('left', 'ELSE'),
         )
 
     tokens = (
@@ -445,6 +448,8 @@ class _ParserDefinition:
     def t_NEWLINE(self, t: LexToken, /) -> None:
         r'\n+'
         self._lexer.lineno += len(t.value)
+
+    # endregion
 
     def t_error(self, t: LexToken, /) -> None:
         logger.error(f'Invalid token {t.value!r} at {token_loc(t, self._lexer.lexdata)}')
