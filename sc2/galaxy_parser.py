@@ -795,7 +795,3 @@ class _ParserDefinition:
         p[0] = p[1]
 
     # endregion
-
-
-if __name__ == '__main__':
-    _parser = _ParserDefinition()
