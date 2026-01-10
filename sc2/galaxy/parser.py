@@ -74,7 +74,7 @@ class _ParserDefinition:
         return self._parser.parseopt_notrack(text, self._lexer)
 
     # region Lexer tokens
-    reserved = {
+    keywords = {
         'null':     'NULL',
         'true':     'TRUE',
         'false':    'FALSE',
@@ -93,7 +93,7 @@ class _ParserDefinition:
 
     # language=PythonVerboseRegExp
     simple_tokens = {
-        **{v: k for k, v in reserved.items()},
+        **{v: k for k, v in keywords.items()},
         'LC':            r'\{',
         'RC':            r'}',
         'LB':            r'\[',
@@ -162,7 +162,7 @@ class _ParserDefinition:
     # noinspection PyPep8Naming
     def t_NAME(self, t: LexToken, /) -> LexToken:
         r'[a-zA-Z_][a-zA-Z_0-9]*'
-        t.type = self.reserved.get(t.value, 'NAME')
+        t.type = self.keywords.get(t.value, 'NAME')
         return t
 
     # noinspection PyPep8Naming
