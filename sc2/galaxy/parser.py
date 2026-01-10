@@ -26,7 +26,7 @@ def token_loc(t: LexToken, data: str, /) -> str:
 
 
 # noinspection PySingleQuotedDocstring,PyMethodMayBeStatic
-class _ParserDefinition:
+class Parser:
     def __init__(self, /, *, debug_lex: bool = False, debug_yacc: bool = True) -> None:
         for k, v in self.simple_tokens.items():
             setattr(self, f't_{k}', v)
