@@ -20,13 +20,13 @@ MODULE_PARSER_TABLES = 'parser_tables'
 
 
 def parse_code(
-            text: str,
-            /,
-            *,
-            debug_lex: bool = False,
-            debug_yacc: bool = True,
-            debug_parsing: bool = False,
-        )-> GlobalStatements:
+        text: str,
+        /,
+        *,
+        debug_lex: bool = False,
+        debug_yacc: bool = True,
+        debug_parsing: bool = False,
+        ) -> GlobalStatements:
     """
     Parses the given code and returns an abstract syntax tree.
     :param text: The code to parse.
@@ -53,7 +53,7 @@ def token_loc(t: LexToken, data: str, /) -> str:
     return f'{t.lineno}:{t.lexpos - line_start}'
 
 
-# noinspection PySingleQuotedDocstring,PyMethodMayBeStatic
+# noinspection PySingleQuotedDocstring,PyMethodMayBeStatic,PyPep8Naming
 class Parser:
     def __init__(self, /, *, debug_lex: bool = False, debug_yacc: bool = True) -> None:
         for k, v in self.simple_tokens.items():
@@ -84,6 +84,8 @@ class Parser:
             # debuglog=yacc_logger,
             errorlog=yacc_logger,
             )
+
+        self.scope_level = 0
 
     def parse(
             self,
@@ -123,8 +125,6 @@ class Parser:
     # language=PythonVerboseRegExp
     simple_tokens = {
         **{v: k for k, v in keywords.items()},
-        'LC':            r'\{',
-        'RC':            r'}',
         'LB':            r'\[',
         'RB':            r']',
         'LP':            r'\(',
@@ -182,19 +182,29 @@ class Parser:
         )
 
     tokens = (
+        'LC',
+        'RC',
         *simple_tokens,
         'NAME',
         )
     t_ignore = ' \t'
     t_ignore_COMMENT = r'//.*'
 
-    # noinspection PyPep8Naming
+    def t_LC(self, t: LexToken, /) -> LexToken:
+        r'\{'
+        self.scope_level += 1
+        return t
+
+    def t_RC(self, t: LexToken, /) -> LexToken:
+        r'}'
+        self.scope_level -= 1
+        return t
+
     def t_NAME(self, t: LexToken, /) -> LexToken:
         r'[a-zA-Z_][a-zA-Z_0-9]*'
         t.type = self.keywords.get(t.value, 'NAME')
         return t
 
-    # noinspection PyPep8Naming
     def t_NEWLINE(self, t: LexToken, /) -> None:
         r'\n+'
         self._lexer.lineno += len(t.value)
@@ -304,7 +314,7 @@ class Parser:
                  | var_array SEMI
                  | var_assign SEMI
         """
-        p[0] = Variable(p[1])
+        p[0] = Variable(p[1], scope_level=self.scope_level)
 
     def p_var_simple(self, p: YaccProduction, /) -> None:
         """
@@ -430,44 +440,44 @@ class Parser:
         """
         statement : evaluation SEMI
         """
-        p[0] = TerminatedEvaluation(p[1])
+        p[0] = TerminatedEvaluation(p[1], scope_level=self.scope_level)
 
     def p_break_continue_statement(self, p: YaccProduction, /) -> None:
         """
         statement : BREAK SEMI
                   | CONTINUE SEMI
         """
-        p[0] = BreakContinue(p[1])
+        p[0] = BreakContinue(p[1], scope_level=self.scope_level)
 
     def p_return_statement_simple(self, p: YaccProduction, /) -> None:
         """
         statement : RETURN SEMI
         """
-        p[0] = Return()
+        p[0] = Return(scope_level=self.scope_level)
 
     def p_return_statement(self, p: YaccProduction, /) -> None:
         """
         statement : RETURN expression SEMI
         """
-        p[0] = Return(p[2])
+        p[0] = Return(p[2], scope_level=self.scope_level)
 
     def p_scope(self, p: YaccProduction, /) -> None:
         """
         scope : LC statements RC
         """
-        p[0] = Scope(p[2])
+        p[0] = Scope(p[2], scope_level=self.scope_level)
 
     def p_scope_empty(self, p: YaccProduction, /) -> None:
         """
         scope : LC RC
         """
-        p[0] = Scope([])
+        p[0] = Scope([], scope_level=self.scope_level)
 
     def p_if(self, p: YaccProduction, /) -> None:
         """
         if : IF LP expression RP statement
         """
-        p[0] = If(p[3], p[5])
+        p[0] = If(p[3], p[5], scope_level=self.scope_level)
 
     def p_if_else(self, p: YaccProduction, /) -> None:
         """
@@ -475,28 +485,35 @@ class Parser:
         """
         st = p[7]
         if isinstance(st, IfElse):
-            st.else_if_statements.appendleft(If(st.condition, st.then_statement))
+            st.else_if_statements.appendleft(
+                If(st.condition, st.then_statement, scope_level=self.scope_level + 1),
+                )
             st.condition = p[3]
             st.then_statement = p[5]
             p[0] = st
         elif isinstance(st, If):
             else_ifs = deque()
             else_ifs.append(st)
-            p[0] = IfElse(p[3], p[5], else_ifs, None)
+            p[0] = IfElse(p[3], p[5], else_ifs, None, scope_level=self.scope_level)
         else:
-            p[0] = IfElse(p[3], p[5], deque(), st)
+            p[0] = IfElse(p[3], p[5], deque(), st, scope_level=self.scope_level)
 
     def p_while(self, p: YaccProduction, /) -> None:
         """
         while : WHILE LP expression RP statement
         """
-        p[0] = While(p[3], p[5])
+        p[0] = While(p[3], p[5], scope_level=self.scope_level)
 
     def p_do_while(self, p: YaccProduction, /) -> None:
         """
         do_while : DO statement WHILE LP expression RP SEMI
         """
-        p[0] = While(statement=p[2], condition=p[5], at_least_once=True)
+        p[0] = While(
+            statement=p[2],
+            condition=p[5],
+            at_least_once=True,
+            scope_level=self.scope_level,
+            )
 
     def p_for(self, p: YaccProduction, /) -> None:
         """
@@ -507,6 +524,7 @@ class Parser:
             condition=p[5],
             iter_clause=p[7],
             statement=p[9],
+            scope_level=self.scope_level,
             )
 
     def p_function_h_no_args(self, p: YaccProduction, /) -> None:
