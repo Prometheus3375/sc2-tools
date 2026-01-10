@@ -22,7 +22,6 @@ __all__ = (
     'Empty',
     'Evaluation',
     'Statement',
-    'Statements',
     'TerminatedEvaluation',
     'Scope',
     'If',
@@ -41,7 +40,6 @@ __all__ = (
     'is_expression',
     'is_evaluation',
     'is_statement',
-    'is_statements',
     )
 
 from collections import deque
@@ -260,7 +258,6 @@ type Statement = (
         | BreakContinue
         | Return
 )
-type Statements = list[Statement]
 
 
 def is_evaluation(a: Any, /) -> TypeIs[Evaluation]:
@@ -277,13 +274,6 @@ def is_statement(a: Any, /) -> TypeIs[Statement]:
     return isinstance(a, _StatementClasses)
 
 
-def is_statements(a: Any, /) -> TypeIs[Statements]:
-    """
-    Whether the given object is of type ``Statements``.
-    """
-    return isinstance(a, list) and all(map(is_statement, a))
-
-
 @dataclass(slots=True)
 class TerminatedEvaluation(Node):
     """
@@ -297,7 +287,7 @@ class Scope(Node):
     """
     A scope declaration.
     """
-    statements: Statements
+    statements: list[Statement]
 
 
 @dataclass(slots=True)
