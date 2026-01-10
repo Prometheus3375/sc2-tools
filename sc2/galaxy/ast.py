@@ -39,7 +39,6 @@ __all__ = (
     'is_assignable',
     'is_expression',
     'is_evaluation',
-    'is_statement',
     'AbstractFormatter',
     )
 
@@ -55,6 +54,14 @@ class Node:
     Base class for all members of an abstract syntax tree.
     """
     __slots__ = ()
+
+
+@dataclass(kw_only=True, slots=True)
+class Statement(Node):
+    """
+    Base class for all non-global statements.
+    """
+    scope_level: int
 
 
 type GlobalStatement = Include | Variable | Function | Struct
@@ -84,7 +91,7 @@ class Include(Node):
 
 
 @dataclass(slots=True)
-class Variable(Node):
+class Variable(Statement):
     """
     A terminated variable declaration.
     """
@@ -150,7 +157,7 @@ def is_assignable(a: Any, /) -> TypeIs[Assignable]:
 @dataclass(slots=True)
 class Assignment(Node):
     """
-    An assignment statement.
+    An assignment.
     """
     assignee: Assignable
     operator: str
@@ -250,16 +257,6 @@ class EmptyType(Node):
 
 Empty = object.__new__(EmptyType)
 type Evaluation = EmptyType | Assignment | Expression
-type Statement = (
-        TerminatedEvaluation
-        | Variable
-        | Scope
-        | If
-        | While
-        | For
-        | BreakContinue
-        | Return
-)
 
 
 def is_evaluation(a: Any, /) -> TypeIs[Evaluation]:
@@ -269,15 +266,8 @@ def is_evaluation(a: Any, /) -> TypeIs[Evaluation]:
     return isinstance(a, _EvaluationClasses)
 
 
-def is_statement(a: Any, /) -> TypeIs[Statement]:
-    """
-    Whether the given object is of type ``Statement``.
-    """
-    return isinstance(a, _StatementClasses)
-
-
 @dataclass(slots=True)
-class TerminatedEvaluation(Node):
+class TerminatedEvaluation(Statement):
     """
     An evaluation with a semicolon.
     """
@@ -285,7 +275,7 @@ class TerminatedEvaluation(Node):
 
 
 @dataclass(slots=True)
-class Scope(Node):
+class Scope(Statement):
     """
     A scope declaration.
     """
@@ -293,7 +283,7 @@ class Scope(Node):
 
 
 @dataclass(slots=True)
-class If(Node):
+class If(Statement):
     """
     If statement.
     """
@@ -302,7 +292,7 @@ class If(Node):
 
 
 @dataclass(slots=True)
-class IfElse(Node):
+class IfElse(Statement):
     """
     If statement with else-if and else clauses.
     """
@@ -313,7 +303,7 @@ class IfElse(Node):
 
 
 @dataclass(slots=True)
-class While(Node):
+class While(Statement):
     """
     While and do-while statements.
     """
@@ -323,7 +313,7 @@ class While(Node):
 
 
 @dataclass(slots=True)
-class For(Node):
+class For(Statement):
     """
     For statement.
     """
@@ -334,7 +324,7 @@ class For(Node):
 
 
 @dataclass(slots=True)
-class BreakContinue(Node):
+class BreakContinue(Statement):
     """
     Break and continue statements.
     """
@@ -342,7 +332,7 @@ class BreakContinue(Node):
 
 
 @dataclass(slots=True)
-class Return(Node):
+class Return(Statement):
     """
     Return statement.
     """
@@ -410,7 +400,6 @@ _GlobalStatementClasses = tuple(_unwrap_named_union(GlobalStatement))
 _AssignableClasses = tuple(_unwrap_named_union(Assignable))
 _ExpressionClasses = tuple(_unwrap_named_union(Expression))
 _EvaluationClasses = tuple(_unwrap_named_union(Evaluation))
-_StatementClasses = tuple(_unwrap_named_union(Statement))
 
 
 class AbstractFormatter(metaclass=ABCMeta):
@@ -514,7 +503,7 @@ class AbstractFormatter(metaclass=ABCMeta):
     @abstractmethod
     def format_assignment(self, n: Assignment, /) -> str:
         """
-        Formats an assignment statement.
+        Formats an assignment.
         """
         raise NotImplementedError
 
