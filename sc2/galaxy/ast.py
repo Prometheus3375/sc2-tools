@@ -40,12 +40,14 @@ __all__ = (
     'is_expression',
     'is_evaluation',
     'is_statement',
+    'AbstractFormatter',
     )
 
+from abc import ABCMeta, abstractmethod
 from collections import deque
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from typing import Any, TypeAliasType, TypeIs, Union
+from typing import Any, Self, TypeAliasType, TypeIs, Union
 
 
 class Node:
@@ -84,7 +86,7 @@ class Include(Node):
 @dataclass(slots=True)
 class Variable(Node):
     """
-    A completed variable declaration.
+    A terminated variable declaration.
     """
     value: VarSimple | VarArray | VarAssign
 
@@ -313,7 +315,7 @@ class IfElse(Node):
 @dataclass(slots=True)
 class While(Node):
     """
-    While and do-while statement.
+    While and do-while statements.
     """
     condition: Expression
     statement: Statement
@@ -334,7 +336,7 @@ class For(Node):
 @dataclass(slots=True)
 class BreakContinue(Node):
     """
-    Break and continue statement.
+    Break and continue statements.
     """
     keyword: str
 
@@ -409,3 +411,242 @@ _AssignableClasses = tuple(_unwrap_named_union(Assignable))
 _ExpressionClasses = tuple(_unwrap_named_union(Expression))
 _EvaluationClasses = tuple(_unwrap_named_union(Evaluation))
 _StatementClasses = tuple(_unwrap_named_union(Statement))
+
+
+class AbstractFormatter(metaclass=ABCMeta):
+    """
+    Abstract base class for formatters.
+    """
+    __slots__ = ()
+
+    type2format: dict[type[Node], Callable[[Self, Node], str]]
+    """
+    Mapping between types and their format function.
+    """
+
+    def __init_subclass__(cls, /) -> None:
+        from inspect import signature
+
+        cls.type2format = {}
+        for method_name in AbstractFormatter.__abstractmethods__:
+            method = getattr(cls, method_name)
+            if method.__isabstractmethod__:
+                continue
+
+            signature = signature(method)
+            params = iter(signature.parameters.values())
+            next(params)
+            param = next(params)
+            cls.type2format[param.annotation] = method
+
+    def format(self, node: Node, /) -> str:
+        """
+        Formats any node.
+        """
+        method = self.type2format.get(type(node))
+        if method:
+            return method(self, node)
+
+        if is_global_statements(node):
+            return self.format_global_statements(node)
+
+        if is_indexes(node):
+            return self.format_indexes(node)
+
+        raise TypeError(f'cannot format a node of type {type(node)}')
+
+    @abstractmethod
+    def format_global_statements(self, n: GlobalStatements, /) -> str:
+        """
+        Formats a list of global statements.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_include(self, n: Include, /) -> str:
+        """
+        Formats an include statement.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_variable(self, n: Variable, /) -> str:
+        """
+        Formats a terminated variable declaration.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_var_simple(self, n: VarSimple, /) -> str:
+        """
+        Formats a simple variable declaration.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_var_array(self, n: VarArray, /) -> str:
+        """
+        Formats an array variable declaration.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_var_assign(self, n: VarAssign, /) -> str:
+        """
+        Formats a variable declaration with a value.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_index(self, n: Index, /) -> str:
+        """
+        Formats a singular index declaration.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_indexes(self, n: Indexes, /) -> str:
+        """
+        Formats a list of index declarations.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_assignment(self, n: Assignment, /) -> str:
+        """
+        Formats an assignment statement.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_identifier(self, n: Identifier, /) -> str:
+        """
+        Formats an identifier.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_indexed_identifier(self, n: IndexedIdentifier, /) -> str:
+        """
+        Formats an identifier with indexes.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_member_access(self, n: MemberAccess, /) -> str:
+        """
+        Formats an assignable with member access.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_literal(self, n: Literal, /) -> str:
+        """
+        Formats a literal expression.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_unary_expression(self, n: UnaryExpression, /) -> str:
+        """
+        Formats an expression with unary operator.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_binary_expression(self, n: BinaryExpression, /) -> str:
+        """
+        Formats an expression with binary operator.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_p_expression(self, n: PExpression, /) -> str:
+        """
+        Formats an expression within parenthesis.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_empty(self, n: EmptyType, /) -> str:
+        """
+        Formats an empty statement
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_terminated_evaluation(self, n: TerminatedEvaluation, /) -> str:
+        """
+        Formats an evaluation with a semicolon.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_scope(self, n: Scope, /) -> str:
+        """
+        Formats a scope declaration.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_if(self, n: If, /) -> str:
+        """
+        Formats if statement.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_if_else(self, n: IfElse, /) -> str:
+        """
+        Formats if statement with else-if and else clauses.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_while(self, n: While, /) -> str:
+        """
+        Formats while and do-while statements.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_for(self, n: For, /) -> str:
+        """
+        Formats for statement.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_break_continue(self, n: BreakContinue, /) -> str:
+        """
+        Formats break and continue statements.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_return(self, n: Return, /) -> str:
+        """
+        Formats return statement.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_function(self, n: Function, /) -> str:
+        """
+        Formats a function declaration.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_function_call(self, n: FunctionCall, /) -> str:
+        """
+        Formats a function call expression.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_struct(self, n: Struct, /) -> str:
+        """
+        Formats a struct declaration.
+        """
+        raise NotImplementedError
