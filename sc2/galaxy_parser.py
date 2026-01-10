@@ -14,7 +14,7 @@ yacc_logger = getLogger(ply.yacc.__name__)
 # region AST parts
 class Node:
     """
-    Base class for all members of abstract syntax tree.
+    Base class for all members of an abstract syntax tree.
     """
     __slots__ = ()
 
@@ -26,7 +26,7 @@ type GlobalStatement = Include | Variable | Function | Struct
 @dataclass(slots=True)
 class Include(Node):
     """
-    Include statement.
+    An include statement.
     """
     library_name: str
 
@@ -34,7 +34,7 @@ class Include(Node):
 @dataclass(slots=True)
 class Variable(Node):
     """
-    Completed variable declaration.
+    A completed variable declaration.
     """
     value: VarSimple | VarArray | VarAssign
 
@@ -42,7 +42,7 @@ class Variable(Node):
 @dataclass(slots=True)
 class VarSimple(Node):
     """
-    Simple variable declaration.
+    A simple variable declaration.
     """
     type_name: str
     identifier: str
@@ -51,7 +51,7 @@ class VarSimple(Node):
 @dataclass(slots=True)
 class VarArray(Node):
     """
-    Array variable declaration.
+    An array variable declaration.
     """
     type_name: str
     indexes: Indexes
@@ -61,7 +61,7 @@ class VarArray(Node):
 @dataclass(slots=True)
 class VarAssign(Node):
     """
-    Variable declaration with a value.
+    A variable declaration with a value.
     """
     type_name: str
     identifier: str
@@ -75,7 +75,7 @@ type Indexes = list[Index]
 @dataclass(slots=True)
 class Index(Node):
     """
-    Singular index declaration.
+    A singular index declaration.
     """
     value: Expression
 
@@ -83,7 +83,7 @@ class Index(Node):
 @dataclass(slots=True)
 class Assignment(Node):
     """
-    Assignment statement.
+    An assignment statement.
     """
     assignee: Assignable
     operator: str
@@ -113,7 +113,7 @@ class IndexedIdentifier(Node):
 @dataclass(slots=True)
 class MemberAccess(Node):
     """
-    Assignable with member access.
+    An assignable with member access.
     """
     parent: Assignable
     member: Assignable
@@ -132,7 +132,7 @@ type Expression = (
 @dataclass(slots=True)
 class Literal(Node):
     """
-    Literal expression.
+    A literal expression.
     """
     value: None | bool | str
 
@@ -159,14 +159,14 @@ class BinaryExpression(Node):
 @dataclass(slots=True)
 class PExpression(Node):
     """
-    An expression inside parenthesis.
+    An expression within parenthesis.
     """
     expression: Expression
 
 
 class EmptyType(Node):
     """
-    Empty statement.
+    An empty statement.
     """
     __slots__ = ()
 
@@ -184,7 +184,7 @@ type Evaluation = EmptyType | Assignment | Expression
 @dataclass(slots=True)
 class TerminatedEvaluation(Node):
     """
-    Simple statement with a semicolon.
+    An evaluation with a semicolon.
     """
     value: Evaluation
 
@@ -206,7 +206,7 @@ type Statements = list[CompleteStatement]
 @dataclass(slots=True)
 class Scope(Node):
     """
-    Scope declaration.
+    A scope declaration.
     """
     statements: Statements
 
@@ -271,7 +271,7 @@ class Return(Node):
 @dataclass(slots=True)
 class Function(Node):
     """
-    Function declaration.
+    A function declaration.
     """
     rt_name: str
     identifier: str
@@ -282,7 +282,7 @@ class Function(Node):
 @dataclass(slots=True)
 class FunctionCall(Node):
     """
-    Function call expression.
+    A function call expression.
     """
     identifier: str
     arg_list: list[Expression]
@@ -291,7 +291,7 @@ class FunctionCall(Node):
 @dataclass(slots=True)
 class Struct(Node):
     """
-    Struct declaration.
+    A struct declaration.
     """
     identifier: str
     members: list[VarSimple | VarArray]
