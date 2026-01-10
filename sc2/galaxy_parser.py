@@ -1,3 +1,4 @@
+from collections import deque
 from dataclasses import dataclass
 from logging import getLogger
 from os.path import dirname
@@ -227,7 +228,7 @@ class IfElse(Node):
     """
     condition: Expression
     then_statement: CompleteStatement
-    else_if_statements: list[If]
+    else_if_statements: deque[If]
     else_statement: CompleteStatement | None
 
 
@@ -747,17 +748,16 @@ class _ParserDefinition:
         """
         st = p[7]
         if isinstance(st, IfElse):
-            else_ifs = st.else_if_statements
-            else_ifs.insert(0, If(st.condition, st.then_statement))
-            else_st = st.else_statement
+            st.else_if_statements.appendleft(If(st.condition, st.then_statement))
+            st.condition = p[3]
+            st.then_statement = p[5]
+            p[0] = st
         elif isinstance(st, If):
-            else_ifs = [st]
-            else_st = None
+            else_ifs = deque()
+            else_ifs.append(st)
+            p[0] = IfElse(p[3], p[5], else_ifs, None)
         else:
-            else_ifs = []
-            else_st = st
-
-        p[0] = IfElse(p[3], p[5], else_ifs, else_st)
+            p[0] = IfElse(p[3], p[5], deque(), st)
 
     def p_while(self, p: YaccProduction, /) -> None:
         """
