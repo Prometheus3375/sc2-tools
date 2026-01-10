@@ -1,5 +1,4 @@
 from collections import deque
-from dataclasses import dataclass
 from logging import getLogger
 from os.path import dirname
 
@@ -7,303 +6,15 @@ import ply
 from ply.lex import LexToken, lex
 from ply.yacc import YaccProduction, YaccSymbol, yacc
 
+from .ast import *
+
 logger = getLogger(__name__)
 lex_logger = getLogger(ply.lex.__name__)
 yacc_logger = getLogger(ply.yacc.__name__)
 
-
-# region AST parts
-class Node:
-    """
-    Base class for all members of an abstract syntax tree.
-    """
-    __slots__ = ()
-
-
-type GlobalStatements = list[GlobalStatement]
-type GlobalStatement = Include | Variable | Function | Struct
-
-
-@dataclass(slots=True)
-class Include(Node):
-    """
-    An include statement.
-    """
-    library_name: str
-
-
-@dataclass(slots=True)
-class Variable(Node):
-    """
-    A completed variable declaration.
-    """
-    value: VarSimple | VarArray | VarAssign
-
-
-@dataclass(slots=True)
-class VarSimple(Node):
-    """
-    A simple variable declaration.
-    """
-    type_name: str
-    identifier: str
-
-
-@dataclass(slots=True)
-class VarArray(Node):
-    """
-    An array variable declaration.
-    """
-    type_name: str
-    indexes: Indexes
-    identifier: str
-
-
-@dataclass(slots=True)
-class VarAssign(Node):
-    """
-    A variable declaration with a value.
-    """
-    type_name: str
-    identifier: str
-    value: Expression
-    is_const: bool = False
-
-
-type Indexes = list[Index]
-
-
-@dataclass(slots=True)
-class Index(Node):
-    """
-    A singular index declaration.
-    """
-    value: Expression
-
-
-@dataclass(slots=True)
-class Assignment(Node):
-    """
-    An assignment statement.
-    """
-    assignee: Assignable
-    operator: str
-    value: Expression
-
-
-type Assignable = Identifier | IndexedIdentifier | MemberAccess
-
-
-@dataclass(slots=True)
-class Identifier(Node):
-    """
-    An identifier.
-    """
-    name: str
-
-
-@dataclass(slots=True)
-class IndexedIdentifier(Node):
-    """
-    An identifier with indexes.
-    """
-    name: str
-    indexes: Indexes
-
-
-@dataclass(slots=True)
-class MemberAccess(Node):
-    """
-    An assignable with member access.
-    """
-    parent: Assignable
-    member: Assignable
-
-
-type Expression = (
-        Literal
-        | Assignable
-        | FunctionCall
-        | UnaryExpression
-        | BinaryExpression
-        | PExpression
-)
-
-
-@dataclass(slots=True)
-class Literal(Node):
-    """
-    A literal expression.
-    """
-    value: None | bool | str
-
-
-@dataclass(slots=True)
-class UnaryExpression(Node):
-    """
-    An expression with unary operator.
-    """
-    operator: str
-    expression: Expression
-
-
-@dataclass(slots=True)
-class BinaryExpression(Node):
-    """
-    An expression with binary operator.
-    """
-    op_l: Expression
-    operator: str
-    op_r: Expression
-
-
-@dataclass(slots=True)
-class PExpression(Node):
-    """
-    An expression within parenthesis.
-    """
-    expression: Expression
-
-
-class EmptyType(Node):
-    """
-    An empty statement.
-    """
-    __slots__ = ()
-
-    def __init__(self, /) -> None:
-        raise TypeError(f'cannot instantiate type {EmptyType.__qualname__!r}')
-
-    def __repr__(self, /) -> str:
-        return 'Empty'
-
-
-Empty = object.__new__(EmptyType)
-type Evaluation = EmptyType | Assignment | Expression
-
-
-@dataclass(slots=True)
-class TerminatedEvaluation(Node):
-    """
-    An evaluation with a semicolon.
-    """
-    value: Evaluation
-
-
-type CompleteStatement = (
-        TerminatedEvaluation
-        | Variable
-        | Scope
-        | If
-        | While
-        | For
-        | BreakContinue
-        | Return
-)
-
-type Statements = list[CompleteStatement]
-
-
-@dataclass(slots=True)
-class Scope(Node):
-    """
-    A scope declaration.
-    """
-    statements: Statements
-
-
-@dataclass(slots=True)
-class If(Node):
-    """
-    If statement.
-    """
-    condition: Expression
-    then_statement: CompleteStatement
-
-
-@dataclass(slots=True)
-class IfElse(Node):
-    """
-    If statement with else-if and else clauses.
-    """
-    condition: Expression
-    then_statement: CompleteStatement
-    else_if_statements: deque[If]
-    else_statement: CompleteStatement | None
-
-
-@dataclass(slots=True)
-class While(Node):
-    """
-    While and do-while statement.
-    """
-    condition: Expression
-    statement: CompleteStatement
-    at_least_once: bool = False
-
-
-@dataclass(slots=True)
-class For(Node):
-    """
-    For statement.
-    """
-    init_clause: Evaluation
-    condition: Evaluation
-    iter_clause: Evaluation
-    statement: CompleteStatement
-
-
-@dataclass(slots=True)
-class BreakContinue(Node):
-    """
-    Break and continue statement.
-    """
-    keyword: str
-
-
-@dataclass(slots=True)
-class Return(Node):
-    """
-    Return statement.
-    """
-    value: Expression | None = None
-
-
-@dataclass(slots=True)
-class Function(Node):
-    """
-    A function declaration.
-    """
-    rt_name: str
-    identifier: str
-    arg_list: list[VarSimple]
-    scope: Scope | None = None
-
-
-@dataclass(slots=True)
-class FunctionCall(Node):
-    """
-    A function call expression.
-    """
-    identifier: str
-    arg_list: list[Expression]
-
-
-@dataclass(slots=True)
-class Struct(Node):
-    """
-    A struct declaration.
-    """
-    identifier: str
-    members: list[VarSimple | VarArray]
-
-
-# endregion
-
-
 THIS_DIR = dirname(__file__)
-MODULE_PARSER_TABLES = 'parsetab'
-PARSER_DEBUG_FILE = 'parser.out'
+PARSER_DEBUG_FILE = 'parser_debug.txt'
+MODULE_PARSER_TABLES = 'parser_tables'
 
 
 def token_loc(t: LexToken, data: str, /) -> str:
@@ -529,12 +240,26 @@ class _ParserDefinition:
         li.append(p[3])
         p[0] = li
 
-    def p_global_statement(self, p: YaccProduction, /) -> None:
+    def p_union_reduce(self, p: YaccProduction, /) -> None:
         """
         global_statement : include
                          | variable
                          | function
                          | struct
+        expression : literal
+                   | assignable
+                   | function_call
+        evaluation : empty
+                   | assignment
+                   | expression
+        statement : variable
+                  | scope
+                  | if
+                  | while
+                  | do_while
+                  | for
+        member : var_simple SEMI
+               | var_array SEMI
         """
         p[0] = p[1]
 
@@ -634,14 +359,6 @@ class _ParserDefinition:
         """
         p[0] = Literal(False)
 
-    def p_expression(self, p: YaccProduction, /) -> None:
-        """
-        expression : literal
-                   | assignable
-                   | function_call
-        """
-        p[0] = p[1]
-
     def p_expression_unary(self, p: YaccProduction, /) -> None:
         """
         expression : L_NOT expression
@@ -679,25 +396,6 @@ class _ParserDefinition:
         expression : LP expression RP
         """
         p[0] = PExpression(p[2])
-
-    def p_evaluation(self, p: YaccProduction, /) -> None:
-        """
-        evaluation : empty
-                   | assignment
-                   | expression
-        """
-        p[0] = p[1]
-
-    def p_statement(self, p: YaccProduction, /) -> None:
-        """
-        statement : variable
-                  | scope
-                  | if
-                  | while
-                  | do_while
-                  | for
-        """
-        p[0] = p[1]
 
     def p_terminated_evaluation(self, p: YaccProduction, /) -> None:
         """
@@ -823,12 +521,5 @@ class _ParserDefinition:
         struct : STRUCT NAME LC members RC SEMI
         """
         p[0] = Struct(p[2], p[4])
-
-    def p_struct_member(self, p: YaccProduction, /) -> None:
-        """
-        member : var_simple SEMI
-               | var_array SEMI
-        """
-        p[0] = p[1]
 
     # endregion

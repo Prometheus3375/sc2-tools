@@ -1,7 +1,7 @@
 # Project
 /.data/
-/sc2/parser.out
-/sc2/parsetab.py
+/sc2/galaxy/parser_debug.txt
+/sc2/galaxy/parser_tables.py
 
 # Python
 /.venv/
