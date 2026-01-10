@@ -433,8 +433,8 @@ class AbstractFormatter(metaclass=ABCMeta):
             if method.__isabstractmethod__:
                 continue
 
-            signature = signature(method)
-            params = iter(signature.parameters.values())
+            sig = signature(method)
+            params = iter(sig.parameters.values())
             next(params)
             param = next(params)
             cls.type2format[param.annotation] = method
