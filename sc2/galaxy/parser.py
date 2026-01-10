@@ -27,13 +27,13 @@ def token_loc(t: LexToken, data: str, /) -> str:
 
 # noinspection PySingleQuotedDocstring,PyMethodMayBeStatic
 class _ParserDefinition:
-    def __init__(self, /, *, debug: bool = False) -> None:
+    def __init__(self, /, *, debug_lex: bool = False, debug_yacc: bool = True) -> None:
         for k, v in self.simple_tokens.items():
             setattr(self, f't_{k}', v)
 
         self._lexer = lex(
             module=self,
-            debug=debug,
+            debug=debug_lex,
             # While optimize flag enables saving lexer tables to a module,
             # it also disables various validations (ply/lex.py:359 and ply/lex.py:907).
             # With this flag set to False, no module is created,
@@ -44,7 +44,7 @@ class _ParserDefinition:
             )
         self._parser = yacc(
             module=self,
-            debug=debug,
+            debug=debug_yacc,
             # Optimize flag is useless because
             # existing parser tables are still read even if this flag is set.
             # Instead, this flag prevents signature validation which is important.
@@ -69,6 +69,7 @@ class _ParserDefinition:
             return self._parser.parsedebug(text, self._lexer, debug=yacc_logger, tracking=tracking)
 
         if tracking:
+            # https://ply.readthedocs.io/en/latest/ply.html#line-number-and-position-tracking
             return self._parser.parseopt(text, self._lexer, debug=False, tracking=True)
 
         return self._parser.parseopt_notrack(text, self._lexer)
