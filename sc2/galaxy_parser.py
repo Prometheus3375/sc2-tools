@@ -767,7 +767,7 @@ class _ParserDefinition:
 
     def p_do_while(self, p: YaccProduction, /) -> None:
         """
-        do_while : DO statement WHILE LP expression RP
+        do_while : DO statement WHILE LP expression RP SEMI
         """
         p[0] = While(statement=p[2], condition=p[5], at_least_once=True)
 
