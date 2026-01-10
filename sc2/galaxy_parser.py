@@ -217,8 +217,18 @@ class If(Node):
     If statement.
     """
     condition: Expression
-    true_statement: CompleteStatement
-    false_statement: CompleteStatement | None = None
+    then_statement: CompleteStatement
+
+
+@dataclass(slots=True)
+class IfElse(Node):
+    """
+    If statement with else-if and else clauses.
+    """
+    condition: Expression
+    then_statement: CompleteStatement
+    else_if_statements: list[If]
+    else_statement: CompleteStatement | None
 
 
 @dataclass(slots=True)
@@ -735,7 +745,19 @@ class _ParserDefinition:
         """
         if : IF LP expression RP statement ELSE statement
         """
-        p[0] = If(p[3], p[5], p[7])
+        st = p[7]
+        if isinstance(st, IfElse):
+            else_ifs = st.else_if_statements
+            else_ifs.insert(0, If(st.condition, st.then_statement))
+            else_st = st.else_statement
+        elif isinstance(st, If):
+            else_ifs = [st]
+            else_st = None
+        else:
+            else_ifs = []
+            else_st = st
+
+        p[0] = IfElse(p[3], p[5], else_ifs, else_st)
 
     def p_while(self, p: YaccProduction, /) -> None:
         """
