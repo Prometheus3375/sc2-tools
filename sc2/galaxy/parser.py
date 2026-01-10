@@ -1,3 +1,5 @@
+__all__ = 'parse_code',
+
 from collections import deque
 from logging import getLogger
 from os.path import dirname
@@ -15,6 +17,32 @@ yacc_logger = getLogger(ply.yacc.__name__)
 THIS_DIR = dirname(__file__)
 PARSER_DEBUG_FILE = 'parser_debug.txt'
 MODULE_PARSER_TABLES = 'parser_tables'
+
+
+def parse_code(
+            text: str,
+            /,
+            *,
+            debug_lex: bool = False,
+            debug_yacc: bool = True,
+            debug_parsing: bool = False,
+        )-> GlobalStatements:
+    """
+    Parses the given code and returns an abstract syntax tree.
+    :param text: The code to parse.
+    :param debug_lex: Whether to debug :class:`Lexer` creation.
+      Defaults to ``False``.
+    :param debug_yacc: Whether to debug :class:`LRParser` creation.
+      With this flag set the parser creates a text file with state descriptions
+      and a helper module with tables.
+      Defaults to ``True``.
+    :param debug_parsing: Whether to debug the parsing process
+      at the cost of greatly reduced parsing speed.
+      Defaults to ``False``.
+    """
+    parser = Parser(debug_lex=debug_lex, debug_yacc=debug_yacc)
+    result = parser.parse(text, debug=debug_parsing)
+    return result
 
 
 def token_loc(t: LexToken, data: str, /) -> str:
