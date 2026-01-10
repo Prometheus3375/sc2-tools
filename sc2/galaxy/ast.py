@@ -33,12 +33,21 @@ __all__ = (
     'Return',
     'Function',
     'FunctionCall',
-    'StructMember',
     'Struct',
+    'is_global_statement',
+    'is_global_statements',
+    'is_indexes',
+    'is_assignable',
+    'is_expression',
+    'is_evaluation',
+    'is_statement',
+    'is_statements',
     )
 
 from collections import deque
+from collections.abc import Iterator
 from dataclasses import dataclass
+from typing import Any, TypeAliasType, TypeIs, Union
 
 
 class Node:
@@ -50,6 +59,20 @@ class Node:
 
 type GlobalStatement = Include | Variable | Function | Struct
 type GlobalStatements = list[GlobalStatement]
+
+
+def is_global_statement(a: Any, /) -> TypeIs[GlobalStatement]:
+    """
+    Whether the given object is of type ``GlobalStatement``.
+    """
+    return isinstance(a, _GlobalStatementClasses)
+
+
+def is_global_statements(a: Any, /) -> TypeIs[GlobalStatements]:
+    """
+    Whether the given object is of type ``GlobalStatements``.
+    """
+    return isinstance(a, list) and all(map(is_global_statement, a))
 
 
 @dataclass(slots=True)
@@ -110,6 +133,20 @@ type Indexes = list[Index]
 type Assignable = Identifier | IndexedIdentifier | MemberAccess
 
 
+def is_indexes(a: Any, /) -> TypeIs[Indexes]:
+    """
+    Whether the given object is of type ``Indexes``.
+    """
+    return isinstance(a, list) and all(isinstance(i, Index) for i in a)
+
+
+def is_assignable(a: Any, /) -> TypeIs[Assignable]:
+    """
+    Whether the given object is of type ``Assignable``.
+    """
+    return isinstance(a, _AssignableClasses)
+
+
 @dataclass(slots=True)
 class Assignment(Node):
     """
@@ -154,6 +191,13 @@ type Expression = (
         | BinaryExpression
         | PExpression
 )
+
+
+def is_expression(a: Any, /) -> TypeIs[Expression]:
+    """
+    Whether the given object is of type ``Expression``.
+    """
+    return isinstance(a, _ExpressionClasses)
 
 
 @dataclass(slots=True)
@@ -217,6 +261,27 @@ type Statement = (
         | Return
 )
 type Statements = list[Statement]
+
+
+def is_evaluation(a: Any, /) -> TypeIs[Evaluation]:
+    """
+    Whether the given object is of type ``Evaluation``.
+    """
+    return isinstance(a, _EvaluationClasses)
+
+
+def is_statement(a: Any, /) -> TypeIs[Statement]:
+    """
+    Whether the given object is of type ``Statement``.
+    """
+    return isinstance(a, _StatementClasses)
+
+
+def is_statements(a: Any, /) -> TypeIs[Statements]:
+    """
+    Whether the given object is of type ``Statements``.
+    """
+    return isinstance(a, list) and all(map(is_statement, a))
 
 
 @dataclass(slots=True)
@@ -326,13 +391,31 @@ class FunctionCall(Node):
     arg_list: list[Expression]
 
 
-type StructMember = VarSimple | VarArray
-
-
 @dataclass(slots=True)
 class Struct(Node):
     """
     A struct declaration.
     """
     identifier: str
-    members: list[StructMember]
+    members: list[VarSimple | VarArray]
+
+
+def _unwrap_named_union(t: TypeAliasType, /) -> Iterator[type]:
+    u = t.__value__
+    if not isinstance(u, Union):
+        raise TypeError(f'this function supports only named unions')
+
+    for arg in u.__args__:
+        if isinstance(arg, type):
+            yield arg
+        elif isinstance(arg, TypeAliasType):
+            yield from _unwrap_named_union(arg)
+        else:
+            raise TypeError(f'unsupported union argument of type {type(arg)!r}')
+
+
+_GlobalStatementClasses = tuple(_unwrap_named_union(GlobalStatement))
+_AssignableClasses = tuple(_unwrap_named_union(Assignable))
+_ExpressionClasses = tuple(_unwrap_named_union(Expression))
+_EvaluationClasses = tuple(_unwrap_named_union(Evaluation))
+_StatementClasses = tuple(_unwrap_named_union(Statement))
