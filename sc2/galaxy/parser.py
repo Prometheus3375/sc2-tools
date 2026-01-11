@@ -154,9 +154,16 @@ class Parser:
         'LE':            r'<=',
         'ASSIGN_SIMPLE': r'=',
         'ASSIGN_OP':     r'(?:[-+*/%&|^]|<<|>>)=',
-        'INT_DEC':       r'-?\d+',
-        'INT_HEX':       r'-?0x[0-9a-fA-F]+',
-        'FLOAT':         r'-?(?:\d+\.\d*|\d*\.\d+)',
+        # Do not specify minus inside literal numbers.
+        # Otherwise, something like
+        # (expr)-number
+        # is parsed as
+        # (expr)(literal(number))
+        # causing as error because
+        # there must be an operator between expressions.
+        'INT_DEC':       r'\d+',
+        'INT_HEX':       r'0x[0-9a-fA-F]+',
+        'FLOAT':         r'\d+\.\d*|\d*\.\d+',
         'STRING':        r'"(?:[^\\\n]|\\.)*?"',
         }
 
