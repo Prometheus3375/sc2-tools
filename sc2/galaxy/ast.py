@@ -423,10 +423,7 @@ class AbstractFormatter(metaclass=ABCMeta):
             if getattr(method, '__isabstractmethod__', False):
                 continue
 
-            sig = signature(method)
-            params = iter(sig.parameters.values())
-            next(params)
-            param = next(params)
+            param = signature(method).parameters['n']
             cls.type2format[param.annotation] = method
 
     def format(self, node: Node, /) -> str:
