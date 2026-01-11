@@ -48,6 +48,24 @@ def parse_code(
 
 # noinspection PySingleQuotedDocstring,PyMethodMayBeStatic,PyPep8Naming
 class Parser:
+    """
+    Stateful code parser for Galaxy script.
+    """
+    GLOBAL_NAMESPACE_SL = 0
+    """
+    Scope level of the global namespace.
+    """
+
+    LOCAL_NAMESPACE_SL = 1
+    """
+    Scope level of the local namespace.
+    """
+
+    assert GLOBAL_NAMESPACE_SL == Function.scope_level, \
+        f'Function.scope_level is different from GLOBAL_NAMESPACE_SL'
+    assert LOCAL_NAMESPACE_SL == Parameter.scope_level, \
+        f'Parameter.scope_level is different from LOCAL_NAMESPACE_SL'
+
     def __init__(self, /, *, debug_lex: bool = False, debug_yacc: bool = True) -> None:
         for k, v in self.simple_tokens.items():
             setattr(self, f't_{k}', v)
@@ -79,29 +97,25 @@ class Parser:
             )
 
         self.scope_level = 0
-        self.scope_namespaces: list[Namespace] = [{}, {}]
+        self.global_namespace: Namespace = {}
+        self.local_namespace: Namespace = {}
 
     def inc_scope_level(self, /) -> None:
         """
         Increases scope level.
         """
         self.scope_level += 1
-        # It is not checked yet,
-        # but it is allowed to declare new variables only as globals
-        # or at the start of a function scope.
-        # Hence, identifiers can be defined only at the first two scopes.
-        # if len(self.identifiers_by_scope) == self.scope_level:
-        #     self.identifiers_by_scope.append({})
 
     def dec_scope_level(self, /) -> dict[str, Identifiable] | None:
         """
         Decreases scope level.
-        If the final scope level is zero,
-        returns the namespace of scope 1 and ``None`` otherwise.
+        If the current scope is the local one,
+        returns a copy of the local namespace and clears it.
+        Otherwise, returns ``None``.
         """
-        if self.scope_level == Parameter.scope_level:
-            result = self.scope_namespaces[Parameter.scope_level]
-            self.scope_namespaces[Parameter.scope_level] = {}
+        if self.scope_level == self.LOCAL_NAMESPACE_SL:
+            result = self.local_namespace
+            self.local_namespace = {}
         else:
             result = None
 
@@ -129,14 +143,18 @@ class Parser:
         name = node.identifier
         scope_level = node.scope_level
         present = self.get_identifiable(name)
-        namespace = self.scope_namespaces[scope_level]
+        if scope_level == self.GLOBAL_NAMESPACE_SL:
+            namespace = self.global_namespace
+        else:
+            namespace = self.local_namespace
+
         if present is None:
             namespace[name] = node
 
         elif isinstance(present, Variable):
             # Variables can be present at any scope.
             # Re-declaring a variable in the same scope is prohibited,
-            # but it can be shadowed at the scope below (i.e., greater).
+            # but a global variable can be shadowed by a local one.
             if scope_level == present.scope_level:
                 self.emit_error(
                     f'Variable {present.identifier!r} at {present.loc} is re-declared as '
@@ -150,7 +168,7 @@ class Parser:
                     )
 
         elif isinstance(present, Parameter):
-            # Parameters are present only at scope 1.
+            # Parameters are present only in the local scope.
             # Only other params and variables can be defined there.
             # Re-declaring parameters is prohibited.
             self.emit_error(
@@ -173,15 +191,14 @@ class Parser:
 
     def get_identifiable(self, name: str, /) -> Identifiable | None:
         """
-        Return the declaration of the given identifier
+        Returns the declaration of the given identifier
         or ``None`` if it was not declared.
         """
-        for namespace in self.scope_namespaces:
-            node = namespace.get(name)
-            if node is not None:
-                return node
+        node = self.local_namespace.get(name)
+        if node is None:
+            node = self.global_namespace.get(name)
 
-        return None
+        return node
 
     def emit_warning(self, msg: str, /) -> None:
         """
@@ -704,8 +721,8 @@ class Parser:
         name, loc = self.production_value_loc(p, 2)
         p[0] = f = Function(p[1], name, p[4], loc=loc)
         self.add_identifiable(f)
-        # Clear namespaces of scope 1 because parameters of this header were added to it.
-        self.scope_namespaces[Parameter.scope_level].clear()
+        # Clear the local namespace because parameters of this header were added to it.
+        self.local_namespace.clear()
 
     def p_function_no_args(self, p: YaccProduction, /) -> None:
         """
