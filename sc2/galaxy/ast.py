@@ -20,6 +20,7 @@ __all__ = (
     'BinaryExpression',
     'PExpression',
     'Empty',
+    'EmptyType',
     'Evaluation',
     'Statement',
     'TerminatedEvaluation',
