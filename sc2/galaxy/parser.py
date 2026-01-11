@@ -29,7 +29,7 @@ def parse_code(
         debug_parsing: bool = False,
         ) -> GlobalStatements:
     """
-    Parses the given code and returns an abstract syntax tree.
+    Parses the given code and returns the resulting abstract syntax tree.
     :param text: The code to parse.
     :param debug_lex: Whether to debug :class:`Lexer` creation.
       Defaults to ``False``.
@@ -221,6 +221,17 @@ class Parser:
             debug: bool = False,
             tracking: bool = False,
             ) -> GlobalStatements:
+        """
+        Parses the given code and returns the resulting abstract syntax tree.
+        :param text: The code to parse.
+        :param debug: Whether to debug the parsing process
+          at the cost of greatly reduced parsing speed.
+          Defaults to ``False``.
+        :param tracking:
+          Whether to track positional information for grammar symbols.
+          It is already being tracked for tokens.
+          Defaults to ``False``.
+        """
         if debug:
             return self._parser.parsedebug(text, self._lexer, debug=yacc_logger, tracking=tracking)
 
@@ -394,6 +405,7 @@ class Parser:
 
     start = 'global_statements'
 
+    # todo make sure local variables can be defined only at the start of functions
     # region Parsing rules
     def p_empty(self, p: YaccProduction, /) -> None:
         """
