@@ -32,6 +32,7 @@ __all__ = (
     'For',
     'BreakContinue',
     'Return',
+    'Parameter',
     'Function',
     'FunctionCall',
     'Struct',
@@ -370,13 +371,25 @@ class Return(Statement):
 
 
 @dataclass(slots=True)
+class Parameter(Node):
+    """
+    A parameter of a function.
+    """
+    type_name: str
+    identifier: str
+    loc: Loc = field(repr=False, hash=False, compare=False, kw_only=True)
+
+    scope_level: ClassVar[int] = 1
+
+
+@dataclass(slots=True)
 class Function(Node):
     """
     A function declaration.
     """
     rt_name: str
     identifier: str
-    arg_list: list[VarSimple]
+    arg_list: list[Parameter]
     scope: Scope | None = None
     loc: Loc = field(repr=False, hash=False, compare=False, kw_only=True)
 
