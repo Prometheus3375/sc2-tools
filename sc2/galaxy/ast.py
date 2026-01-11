@@ -23,6 +23,8 @@ __all__ = (
     'Empty',
     'EmptyType',
     'Evaluation',
+    'Identifiable',
+    'Namespace',
     'Statement',
     'TerminatedEvaluation',
     'Scope',
@@ -288,6 +290,8 @@ class EmptyType(Node):
 
 Empty = object.__new__(EmptyType)
 type Evaluation = EmptyType | Assignment | Expression
+type Identifiable = Variable | Parameter | Function
+type Namespace = dict[str, Identifiable]
 
 
 def is_evaluation(a: Any, /) -> TypeIs[Evaluation]:
@@ -311,6 +315,7 @@ class Scope(Statement):
     A scope declaration.
     """
     statements: list[Statement]
+    namespace: Namespace | None = None
 
 
 @dataclass(slots=True)
@@ -408,6 +413,15 @@ class Function(Node):
         Whether this declaration is just a header.
         """
         return self.scope is None
+
+    @property
+    def namespace(self, /) -> Namespace | None:
+        """
+        Namespace of this function or ``None`` if it is a header.
+        This namespace includes its parameters.
+        """
+        if self.scope is None: return None
+        return self.scope.namespace
 
 
 @dataclass(slots=True)
