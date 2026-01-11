@@ -122,9 +122,10 @@ class Parser:
         'struct':   'STRUCT',
         }
 
+    simple_tokens = {v: k for k, v in keywords.items()}
     # language=PythonVerboseRegExp
-    simple_tokens = {
-        **{v: k for k, v in keywords.items()},
+    simple_tokens |= {
+        'RC':            r'}',
         'LB':            r'\[',
         'RB':            r']',
         'LP':            r'\(',
@@ -190,7 +191,6 @@ class Parser:
 
     tokens = (
         'LC',
-        'RC',
         *simple_tokens,
         'NAME',
         )
@@ -200,11 +200,6 @@ class Parser:
     def t_LC(self, t: LexToken, /) -> LexToken:
         r'\{'
         self.scope_level += 1
-        return t
-
-    def t_RC(self, t: LexToken, /) -> LexToken:
-        r'}'
-        self.scope_level -= 1
         return t
 
     def t_NAME(self, t: LexToken, /) -> LexToken:
@@ -472,12 +467,14 @@ class Parser:
         """
         scope : LC statements RC
         """
+        self.scope_level -= 1
         p[0] = Scope(p[2], scope_level=self.scope_level)
 
     def p_scope_empty(self, p: YaccProduction, /) -> None:
         """
         scope : LC RC
         """
+        self.scope_level -= 1
         p[0] = Scope([], scope_level=self.scope_level)
 
     def p_if(self, p: YaccProduction, /) -> None:
@@ -575,6 +572,7 @@ class Parser:
         """
         struct : STRUCT NAME LC members RC SEMI
         """
+        self.scope_level -= 1
         p[0] = Struct(p[2], p[4])
 
     # endregion
