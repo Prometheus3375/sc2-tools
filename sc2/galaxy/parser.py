@@ -486,10 +486,11 @@ class Parser:
         st = p[7]
         if isinstance(st, IfElse):
             st.else_if_statements.appendleft(
-                If(st.condition, st.then_statement, scope_level=self.scope_level + 1),
+                If(st.condition, st.then_statement, scope_level=self.scope_level),
                 )
             st.condition = p[3]
             st.then_statement = p[5]
+            # Scope level of st is unchanged.
             p[0] = st
         elif isinstance(st, If):
             else_ifs = deque()
