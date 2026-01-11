@@ -71,6 +71,13 @@ class Node:
     """
     __slots__ = ()
 
+    @property
+    def type_(self, /) -> str:
+        """
+        Type name of this node.
+        """
+        return self.__class__.__name__
+
 
 @dataclass(kw_only=True, slots=True)
 class Statement(Node):
