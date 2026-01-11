@@ -3,6 +3,7 @@ __all__ = 'parse_code',
 from collections import deque
 from logging import getLogger
 from os.path import dirname
+from typing import assert_never
 
 import ply
 from ply.lex import LexToken, lex
@@ -45,14 +46,6 @@ def parse_code(
     return result
 
 
-def token_loc(t: LexToken, data: str, /) -> str:
-    """
-    Find location of the given token in the given data.
-    """
-    line_start = data.rfind('\n', 0, t.lexpos)
-    return f'{t.lineno}:{t.lexpos - line_start}'
-
-
 # noinspection PySingleQuotedDocstring,PyMethodMayBeStatic,PyPep8Naming
 class Parser:
     def __init__(self, /, *, debug_lex: bool = False, debug_yacc: bool = True) -> None:
@@ -86,6 +79,122 @@ class Parser:
             )
 
         self.scope_level = 0
+        self.scope_namespaces: list[Namespace] = [{}, {}]
+
+    def inc_scope_level(self, /) -> None:
+        """
+        Increases scope level.
+        """
+        self.scope_level += 1
+        # It is not checked yet,
+        # but it is allowed to declare new variables only as globals
+        # or at the start of a function scope.
+        # Hence, identifiers can be defined only at the first two scopes.
+        # if len(self.identifiers_by_scope) == self.scope_level:
+        #     self.identifiers_by_scope.append({})
+
+    def dec_scope_level(self, /) -> dict[str, Identifiable] | None:
+        """
+        Decreases scope level.
+        If the final scope level is zero,
+        returns the namespace of scope 1 and ``None`` otherwise.
+        """
+        if self.scope_level == Parameter.scope_level:
+            result = self.scope_namespaces[Parameter.scope_level]
+            self.scope_namespaces[Parameter.scope_level] = {}
+        else:
+            result = None
+
+        self.scope_level -= 1
+        return result
+
+    def add_identifiable(self, node: Identifiable, /) -> None:
+        """
+        Adds the given identifiable to the namespace of its scope level.
+        If there is an identifiable with the same name, the next action are performed:
+
+        - If the present identifiable is a :class:`Variable`:
+
+          - If it was declared in the same scope, emits a re-declaration error.
+          - If the scope is different, emits a warning about shadowing.
+
+        - If the present identifiable is a :class:`Parameter`, emits a re-declaration error.
+
+        - If the present identifiable is a :class:`Function`:
+
+          - If it is a header and the given identifiable is also a :class:`Function`,
+            updates the scope namespace.
+          - Otherwise, emits a re-declaration error.
+        """
+        name = node.identifier
+        scope_level = node.scope_level
+        present = self.get_identifiable(name)
+        namespace = self.scope_namespaces[scope_level]
+        if present is None:
+            namespace[name] = node
+
+        elif isinstance(present, Variable):
+            # Variables can be present at any scope.
+            # Re-declaring a variable in the same scope is prohibited,
+            # but it can be shadowed at the scope below (i.e., greater).
+            if scope_level == present.scope_level:
+                self.emit_error(
+                    f'Variable {present.identifier!r} at {present.loc} is re-declared as '
+                    f'{node.type_} at {node.loc}'
+                    )
+            else:
+                namespace[name] = node
+                self.emit_warning(
+                    f'Variable {present.identifier!r} at {present.loc} is shadowed by '
+                    f'{node.type_} at {node.loc}'
+                    )
+
+        elif isinstance(present, Parameter):
+            # Parameters are present only at scope 1.
+            # Only other params and variables can be defined there.
+            # Re-declaring parameters is prohibited.
+            self.emit_error(
+                f'Parameter {present.identifier!r} '
+                f'at {present.loc} is re-declared as '
+                f'{node.type_} at {node.loc}'
+                )
+
+        elif isinstance(present, Function):
+            if present.is_header and isinstance(node, Function):
+                namespace[name] = node
+            else:
+                self.emit_error(
+                    f'Function {present.identifier!r} '
+                    f'at {present.loc} is re-declared as '
+                    f'{node.type_} at {node.loc}'
+                    )
+        else:
+            assert_never(present)
+
+    def get_identifiable(self, name: str, /) -> Identifiable | None:
+        """
+        Return the declaration of the given identifier
+        or ``None`` if it was not declared.
+        """
+        for namespace in self.scope_namespaces:
+            node = namespace.get(name)
+            if node is not None:
+                return node
+
+        return None
+
+    def emit_warning(self, msg: str, /) -> None:
+        """
+        Logs a warning.
+        """
+        logger.warning(msg)
+
+    def emit_error(self, msg: str, /) -> None:
+        """
+        Logs an error.
+        """
+        # A flag can be added to stop parsing as soon as an error is occurred.
+        logger.error(msg)
 
     def parse(
             self,
@@ -103,6 +212,26 @@ class Parser:
             return self._parser.parseopt(text, self._lexer, debug=False, tracking=True)
 
         return self._parser.parseopt_notrack(text, self._lexer)
+
+    def make_loc(self, lineno: int, lexpos: int, /) -> Loc:
+        """
+        Convert the given coordinates into a location.
+        """
+        line_start = self._lexer.lexdata.rfind('\n', 0, lexpos)
+        return Loc(lineno, lexpos - line_start)
+
+    def token_loc(self, t: LexToken, /) -> Loc:
+        """
+        Get location of the given token.
+        """
+        return self.make_loc(t.lineno, t.lexpos)
+
+    def production_value_loc(self, p: YaccProduction, index: int, /) -> tuple[str, Loc]:
+        """
+        Get value and location of the token at the given index of the given production.
+        """
+        token: LexToken = p.slice[index]
+        return token.value, self.token_loc(token)
 
     # region Lexer tokens
     keywords = {
@@ -204,7 +333,7 @@ class Parser:
 
     def t_LC(self, t: LexToken, /) -> LexToken:
         r'\{'
-        self.scope_level += 1
+        self.inc_scope_level()
         return t
 
     def t_NAME(self, t: LexToken, /) -> LexToken:
@@ -219,7 +348,7 @@ class Parser:
     # endregion
 
     def t_error(self, t: LexToken, /) -> None:
-        logger.error(f'Invalid token {t.value!r} at {token_loc(t, self._lexer.lexdata)}')
+        logger.error(f'Invalid token {t.value!r} at {self.token_loc(t)}')
         self._lexer.skip(len(t.value))
 
     def p_error(self, t: LexToken | None, /) -> None:
@@ -242,7 +371,7 @@ class Parser:
 
         logger.error(
             f'Unexpected token {t.type!r} with value {t.value!r} '
-            f'at {token_loc(t, self._lexer.lexdata)}. {msg}',
+            f'at {self.token_loc(t)}. {msg}',
             )
         self._parser.errok()
 
@@ -260,7 +389,7 @@ class Parser:
         global_statements : global_statement
         statements : statement
         indexes : index
-        def_arguments : var_simple
+        def_arguments : parameter
         call_arguments : expression
         members : member
         """
@@ -279,7 +408,7 @@ class Parser:
 
     def p_argument_append(self, p: YaccProduction, /) -> None:
         """
-        def_arguments : def_arguments COMMA var_simple
+        def_arguments : def_arguments COMMA parameter
         call_arguments : call_arguments COMMA expression
         """
         li: list = p[1]
@@ -324,31 +453,36 @@ class Parser:
                  | var_array SEMI
                  | var_assign SEMI
         """
-        p[0] = Variable(p[1], scope_level=self.scope_level)
+        p[0] = v = Variable(p[1], scope_level=self.scope_level)
+        self.add_identifiable(v)
 
     def p_var_simple(self, p: YaccProduction, /) -> None:
         """
         var_simple : NAME NAME
         """
-        p[0] = VarSimple(p[1], p[2])
+        name, loc = self.production_value_loc(p, 2)
+        p[0] = VarSimple(p[1], name, loc=loc)
 
     def p_var_array(self, p: YaccProduction, /) -> None:
         """
         var_array : NAME indexes NAME
         """
-        p[0] = VarArray(p[1], p[2], p[3])
+        name, loc = self.production_value_loc(p, 3)
+        p[0] = VarArray(p[1], p[2], name, loc=loc)
 
     def p_var_assign(self, p: YaccProduction, /) -> None:
         """
         var_assign : NAME NAME ASSIGN_SIMPLE expression
         """
-        p[0] = VarAssign(p[1], p[2], p[4])
+        name, loc = self.production_value_loc(p, 2)
+        p[0] = VarAssign(p[1], name, p[4], loc=loc)
 
     def p_var_const(self, p: YaccProduction, /) -> None:
         """
         var_assign : CONST NAME NAME ASSIGN_SIMPLE expression
         """
-        p[0] = VarAssign(p[2], p[3], p[5], is_const=True)
+        name, loc = self.production_value_loc(p, 3)
+        p[0] = VarAssign(p[2], name, p[5], is_const=True, loc=loc)
 
     def p_index(self, p: YaccProduction, /) -> None:
         """
@@ -482,15 +616,15 @@ class Parser:
         """
         scope : LC statements RC
         """
-        self.scope_level -= 1
-        p[0] = Scope(p[2], scope_level=self.scope_level)
+        ns = self.dec_scope_level()
+        p[0] = Scope(p[2], ns, scope_level=self.scope_level)
 
     def p_scope_empty(self, p: YaccProduction, /) -> None:
         """
         scope : LC RC
         """
-        self.scope_level -= 1
-        p[0] = Scope([], scope_level=self.scope_level)
+        ns = self.dec_scope_level()
+        p[0] = Scope([], ns, scope_level=self.scope_level)
 
     def p_if(self, p: YaccProduction, /) -> None:
         """
@@ -547,29 +681,47 @@ class Parser:
             scope_level=self.scope_level,
             )
 
+    def p_parameter(self, p: YaccProduction, /) -> None:
+        """
+        parameter : NAME NAME
+        """
+        name, loc = self.production_value_loc(p, 2)
+        p[0] = param = Parameter(p[1], name, loc=loc)
+        self.add_identifiable(param)
+
     def p_function_h_no_args(self, p: YaccProduction, /) -> None:
         """
         function : NAME NAME LP RP SEMI
         """
-        p[0] = Function(p[1], p[2], [])
+        name, loc = self.production_value_loc(p, 2)
+        p[0] = f = Function(p[1], name, [], loc=loc)
+        self.add_identifiable(f)
 
     def p_function_h(self, p: YaccProduction, /) -> None:
         """
         function : NAME NAME LP def_arguments RP SEMI
         """
-        p[0] = Function(p[1], p[2], p[4])
+        name, loc = self.production_value_loc(p, 2)
+        p[0] = f = Function(p[1], name, p[4], loc=loc)
+        self.add_identifiable(f)
+        # Clear namespaces of scope 1 because parameters of this header were added to it.
+        self.scope_namespaces[Parameter.scope_level].clear()
 
     def p_function_no_args(self, p: YaccProduction, /) -> None:
         """
         function : NAME NAME LP RP scope
         """
-        p[0] = Function(p[1], p[2], [], p[5])
+        name, loc = self.production_value_loc(p, 2)
+        p[0] = f = Function(p[1], name, [], p[5], loc=loc)
+        self.add_identifiable(f)
 
     def p_function(self, p: YaccProduction, /) -> None:
         """
         function : NAME NAME LP def_arguments RP scope
         """
-        p[0] = Function(p[1], p[2], p[4], p[6])
+        name, loc = self.production_value_loc(p, 2)
+        p[0] = f = Function(p[1], name, p[4], p[6], loc=loc)
+        self.add_identifiable(f)
 
     def p_function_call_no_args(self, p: YaccProduction, /) -> None:
         """
@@ -587,7 +739,7 @@ class Parser:
         """
         struct : STRUCT NAME LC members RC SEMI
         """
-        self.scope_level -= 1
+        self.dec_scope_level()
         p[0] = Struct(p[2], p[4])
 
     # endregion
