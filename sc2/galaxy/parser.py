@@ -123,6 +123,7 @@ class Parser:
         }
 
     simple_tokens = {v: k for k, v in keywords.items()}
+    assert len(keywords) == len(simple_tokens), 'some keywords have the same token name'
     # language=PythonVerboseRegExp
     simple_tokens |= {
         'RC':            r'}',
