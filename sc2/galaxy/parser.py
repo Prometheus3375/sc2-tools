@@ -156,16 +156,20 @@ class Parser:
         'LE':            r'<=',
         'ASSIGN_SIMPLE': r'=',
         'ASSIGN_OP':     r'(?:[-+*/%&|^]|<<|>>)=',
-        'INT_DEC':       r'\d+',
-        'INT_HEX':       r'0x[0-9a-fA-F]+',
+        # Keep INT as a separate token or
+        # unite all numbers into one token with \d+ being the last option
+        # because \d+ must be checked as the last option to properly parse floats.
+        # Lex sorts tokens according to their regex length, from greatest to least.
+        'INT':           r'\d+',
+        'INTB':          r'0[bB][01]+|0[xX][0-9a-fA-F]+',
         'FLOAT':         r'\d+\.\d*|\d*\.\d+',
         # Define separate tokens for negative numbers
         # to properly handle binary expressions
-        # when there is no space character after a minus.
+        # when there is no space character after a minus character.
         # (expr)-number
-        'N_INT_DEC':       r'-\d+',
-        'N_INT_HEX':       r'-0x[0-9a-fA-F]+',
-        'N_FLOAT':         r'-(?:\d+\.\d*|\d*\.\d+)',
+        'N_INT':         r'-\d+',
+        'N_INTB':        r'-(?:0[bB][01]+|0[xX][0-9a-fA-F]+)',
+        'N_FLOAT':       r'-(?:\d+\.\d*|\d*\.\d+)',
         'STRING':        r'"(?:[^\\\n]|\\.)*?"',
         }
 
@@ -288,8 +292,8 @@ class Parser:
                          | variable
                          | function
                          | struct
-        negative_number : N_INT_DEC
-                        | N_INT_HEX
+        negative_number : N_INT
+                        | N_INTB
                         | N_FLOAT
         expression : literal
                    | assignable
@@ -379,8 +383,8 @@ class Parser:
 
     def p_literal(self, p: YaccProduction, /) -> None:
         """
-        literal : INT_DEC
-                | INT_HEX
+        literal : INT
+                | INTB
                 | FLOAT
                 | negative_number
                 | STRING
