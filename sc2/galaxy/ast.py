@@ -1,4 +1,5 @@
 __all__ = (
+    'Loc',
     'Node',
     'GlobalStatement',
     'GlobalStatements',
@@ -46,8 +47,19 @@ __all__ = (
 from abc import ABCMeta, abstractmethod
 from collections import deque
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
-from typing import Any, Self, TypeAliasType, TypeIs, Union
+from dataclasses import dataclass, field
+from typing import Any, ClassVar, NamedTuple, Self, TypeAliasType, TypeIs, Union
+
+
+class Loc(NamedTuple):
+    """
+    Location in a text file.
+    """
+    line: int
+    colon: int
+
+    def __str__(self, /) -> str:
+        return f'{self.line}:{self.colon}'
 
 
 class Node:
@@ -98,6 +110,20 @@ class Variable(Statement):
     """
     value: VarSimple | VarArray | VarAssign
 
+    @property
+    def identifier(self, /) -> str:
+        """
+        Identifier of this variable.
+        """
+        return self.value.identifier
+
+    @property
+    def loc(self, /) -> Loc:
+        """
+        Location where this variable is declared.
+        """
+        return self.value.loc
+
 
 @dataclass(slots=True)
 class VarSimple(Node):
@@ -106,6 +132,7 @@ class VarSimple(Node):
     """
     type_name: str
     identifier: str
+    loc: Loc = field(repr=False, hash=False, compare=False, kw_only=True)
 
 
 @dataclass(slots=True)
@@ -116,6 +143,7 @@ class VarArray(Node):
     type_name: str
     indexes: Indexes
     identifier: str
+    loc: Loc = field(repr=False, hash=False, compare=False, kw_only=True)
 
 
 @dataclass(slots=True)
@@ -127,6 +155,7 @@ class VarAssign(Node):
     identifier: str
     value: Expression
     is_const: bool = False
+    loc: Loc = field(repr=False, hash=False, compare=False, kw_only=True)
 
 
 @dataclass(slots=True)
@@ -349,6 +378,9 @@ class Function(Node):
     identifier: str
     arg_list: list[VarSimple]
     scope: Scope | None = None
+    loc: Loc = field(repr=False, hash=False, compare=False, kw_only=True)
+
+    scope_level: ClassVar[int] = 0
 
     @property
     def has_body(self, /) -> bool:
