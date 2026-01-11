@@ -420,7 +420,7 @@ class AbstractFormatter(metaclass=ABCMeta):
         cls.type2format = {}
         for method_name in AbstractFormatter.__abstractmethods__:
             method = getattr(cls, method_name)
-            if method.__isabstractmethod__:
+            if getattr(method, '__isabstractmethod__', False):
                 continue
 
             sig = signature(method)
