@@ -156,16 +156,16 @@ class Parser:
         'LE':            r'<=',
         'ASSIGN_SIMPLE': r'=',
         'ASSIGN_OP':     r'(?:[-+*/%&|^]|<<|>>)=',
-        # Do not specify minus inside literal numbers.
-        # Otherwise, something like
-        # (expr)-number
-        # is parsed as
-        # (expr)(literal(number))
-        # causing as error because
-        # there must be an operator between expressions.
         'INT_DEC':       r'\d+',
         'INT_HEX':       r'0x[0-9a-fA-F]+',
         'FLOAT':         r'\d+\.\d*|\d*\.\d+',
+        # Define separate tokens for negative numbers
+        # to properly handle binary expressions
+        # when there is no space character after a minus.
+        # (expr)-number
+        'N_INT_DEC':       r'-\d+',
+        'N_INT_HEX':       r'-0x[0-9a-fA-F]+',
+        'N_FLOAT':         r'-(?:\d+\.\d*|\d*\.\d+)',
         'STRING':        r'"(?:[^\\\n]|\\.)*?"',
         }
 
@@ -288,6 +288,9 @@ class Parser:
                          | variable
                          | function
                          | struct
+        negative_number : N_INT_DEC
+                        | N_INT_HEX
+                        | N_FLOAT
         expression : literal
                    | assignable
                    | function_call
@@ -379,6 +382,7 @@ class Parser:
         literal : INT_DEC
                 | INT_HEX
                 | FLOAT
+                | negative_number
                 | STRING
         """
         p[0] = Literal(p[1])
@@ -438,6 +442,12 @@ class Parser:
         expression : LP expression RP
         """
         p[0] = PExpression(p[2])
+
+    def p_expression_negative(self, p: YaccProduction, /) -> None:
+        """
+        expression : expression negative_number
+        """
+        p[0] = BinaryExpression(p[1], '-', Literal(p[2][1:]))
 
     def p_terminated_evaluation(self, p: YaccProduction, /) -> None:
         """
