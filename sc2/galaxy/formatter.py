@@ -184,7 +184,7 @@ class GalaxyFormatter(AbstractFormatter):
         return f'{indent}{self.format(n.value)};'
 
     @override
-    def format_scope(self, n: Scope, /) -> str:
+    def format_scope(self, n: AnyScope, /) -> str:
         indent = self.rules.indent * (n.scope_level + self.rules.indent_curly_braces)
         if self.rules.opening_curly_on_new_line:
             opening = f'{indent}{{'
@@ -294,6 +294,10 @@ class GalaxyFormatter(AbstractFormatter):
         return f'{indent}return{' ' if self.rules.space_after_return_with_no_value else ''};'
 
     @override
+    def format_parameter(self, n: Parameter, /) -> str:
+        return f'{n.type_name} {n.identifier}'
+
+    @override
     def format_function(self, n: Function, /) -> str:
         if n.scope:
             if self.rules.opening_curly_on_new_line:
@@ -306,7 +310,7 @@ class GalaxyFormatter(AbstractFormatter):
         return (
             f'{n.rt_name} {n.identifier}'
             f'{' ' if self.rules.space_after_function_name_in_declaration else ''}'
-            f'({', '.join(map(self.format_var_simple, n.arg_list))}){scope}'
+            f'({', '.join(map(self.format_parameter, n.arg_list))}){scope}'
         )
 
     @override
