@@ -423,15 +423,24 @@ class Parser:
         """
         p[0] = Empty
 
-    def p_init_list(self, p: YaccProduction, /) -> None:
+    # Cannot make statements empty,
+    # because otherwise p_function_scope_both will cause issues.
+    def p_init_list_empty(self, p: YaccProduction, /) -> None:
         """
-        global_statements : global_statement
-        variables : variable
+        global_statements : empty
+        variables : empty
+        final_def_arguments : LP RP
+        final_call_arguments : LP RP
+        """
+        p[0] = []
+
+    def p_init_list_with_element(self, p: YaccProduction, /) -> None:
+        """
         statements : statement
         indexes : index
         def_arguments : parameter
         call_arguments : expression
-        members : member
+        struct_members : struct_member
         """
         p[0] = [p[1]]
 
@@ -441,13 +450,13 @@ class Parser:
         variables : variables variable
         statements : statements statement
         indexes : indexes index
-        members : members member
+        struct_members : struct_members struct_member
         """
         li: list = p[1]
         li.append(p[2])
         p[0] = li
 
-    def p_argument_append(self, p: YaccProduction, /) -> None:
+    def p_arguments_append(self, p: YaccProduction, /) -> None:
         """
         def_arguments : def_arguments COMMA parameter
         call_arguments : call_arguments COMMA expression
@@ -455,6 +464,13 @@ class Parser:
         li: list = p[1]
         li.append(p[3])
         p[0] = li
+
+    def p_arguments_final(self, p: YaccProduction, /) -> None:
+        """
+        final_def_arguments : LP def_arguments RP
+        final_call_arguments : LP call_arguments RP
+        """
+        p[0] = p[2]
 
     def p_union_reduce(self, p: YaccProduction, /) -> None:
         """
@@ -473,8 +489,6 @@ class Parser:
                   | while
                   | do_while
                   | for
-        member : var_simple SEMI
-               | var_array SEMI
         """
         p[0] = p[1]
 
@@ -670,29 +684,29 @@ class Parser:
         self.dec_scope_level()
         p[0] = Scope([], scope_level=self.scope_level)
 
-    def p_function_scope_empty(self, p: YaccProduction, /) -> None:
-        """
-        func_scope : LC RC
-        """
-        self.dec_scope_level()
-        p[0] = FunctionScope([])
-
-    def p_function_scope_simple(self, p: YaccProduction, /) -> None:
+    # Also covers the case with an empty scope.
+    def p_function_scope_vars(self, p: YaccProduction, /) -> None:
         """
         func_scope : LC variables RC
-                   | LC statements RC
         """
         ns = self.dec_scope_level()
-        p[0] = FunctionScope(p[2], ns)
+        p[0] = ScopeWithNamespace(p[2], ns)
 
-    def p_function_scope_concat(self, p: YaccProduction, /) -> None:
+    def p_function_scope_both(self, p: YaccProduction, /) -> None:
         """
         func_scope : LC variables statements RC
         """
         ns = self.dec_scope_level()
         li: list[Variable] = p[2]
         li.extend(p[3])
-        p[0] = FunctionScope(li, ns)
+        p[0] = ScopeWithNamespace(li, ns)
+
+    def p_struct_scope(self, p: YaccProduction, /) -> None:
+        """
+        struct_scope : LC struct_members RC
+        """
+        ns = self.dec_scope_level()
+        p[0] = ScopeWithNamespace(p[2], ns)
 
     def p_if(self, p: YaccProduction, /) -> None:
         """
@@ -757,75 +771,55 @@ class Parser:
         p[0] = param = Parameter(p[1], name, loc=loc)
         self.add_identifiable(param)
 
-    def p_native_no_args(self, p: YaccProduction, /) -> None:
-        """
-        function : NATIVE NAME NAME LP RP SEMI
-        """
-        name, loc = self.production_value_loc(p, 3)
-        p[0] = f = Function(p[2], name, [], loc=loc, is_native=True)
-        self.add_identifiable(f)
-
     def p_native(self, p: YaccProduction, /) -> None:
         """
-        function : NATIVE NAME NAME LP def_arguments RP SEMI
+        function : NATIVE NAME NAME final_def_arguments SEMI
         """
+        # Clear the local namespace because parameters of this native were added to it.
+        self.local_namespace.clear()
+
         name, loc = self.production_value_loc(p, 3)
-        p[0] = f = Function(p[2], name, p[5], loc=loc, is_native=True)
+        p[0] = f = Function(p[2], name, p[4], loc=loc, is_native=True)
         self.add_identifiable(f)
+
+    def p_function_header(self, p: YaccProduction, /) -> None:
+        """
+        function : NAME NAME final_def_arguments SEMI
+        """
         # Clear the local namespace because parameters of this header were added to it.
         self.local_namespace.clear()
 
-    def p_function_h_no_args(self, p: YaccProduction, /) -> None:
-        """
-        function : NAME NAME LP RP SEMI
-        """
         name, loc = self.production_value_loc(p, 2)
-        p[0] = f = Function(p[1], name, [], loc=loc)
-        self.add_identifiable(f)
-
-    def p_function_h(self, p: YaccProduction, /) -> None:
-        """
-        function : NAME NAME LP def_arguments RP SEMI
-        """
-        name, loc = self.production_value_loc(p, 2)
-        p[0] = f = Function(p[1], name, p[4], loc=loc)
-        self.add_identifiable(f)
-        # Clear the local namespace because parameters of this header were added to it.
-        self.local_namespace.clear()
-
-    def p_function_no_args(self, p: YaccProduction, /) -> None:
-        """
-        function : NAME NAME LP RP func_scope
-        """
-        name, loc = self.production_value_loc(p, 2)
-        p[0] = f = Function(p[1], name, [], p[5], loc=loc)
+        p[0] = f = Function(p[1], name, p[3], loc=loc)
         self.add_identifiable(f)
 
     def p_function(self, p: YaccProduction, /) -> None:
         """
-        function : NAME NAME LP def_arguments RP func_scope
+        function : NAME NAME final_def_arguments func_scope
         """
         name, loc = self.production_value_loc(p, 2)
-        p[0] = f = Function(p[1], name, p[4], p[6], loc=loc)
+        p[0] = f = Function(p[1], name, p[3], p[4], loc=loc)
         self.add_identifiable(f)
-
-    def p_function_call_no_args(self, p: YaccProduction, /) -> None:
-        """
-        function_call : NAME LP RP
-        """
-        p[0] = FunctionCall(p[1], [])
 
     def p_function_call(self, p: YaccProduction, /) -> None:
         """
-        function_call : NAME LP call_arguments RP
+        function_call : NAME final_call_arguments
         """
-        p[0] = FunctionCall(p[1], p[3])
+        p[0] = FunctionCall(p[1], p[2])
+
+    def p_struct_member(self, p: YaccProduction, /) -> None:
+        """
+        struct_member : var_simple SEMI
+                      | var_array SEMI
+
+        """
+        p[0] = m = StructMember(p[1])
+        self.add_identifiable(m)
 
     def p_struct(self, p: YaccProduction, /) -> None:
         """
-        struct : STRUCT NAME LC members RC SEMI
+        struct : STRUCT NAME struct_scope SEMI
         """
-        self.dec_scope_level()
-        p[0] = Struct(p[2], p[4])
+        p[0] = Struct(p[2], p[3])
 
     # endregion
