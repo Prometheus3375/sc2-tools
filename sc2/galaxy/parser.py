@@ -279,6 +279,7 @@ class Parser:
         'include':  'INCLUDE',
         'const':    'CONST',
         'struct':   'STRUCT',
+        'native':   'NATIVE',
         }
 
     simple_tokens = {v: k for k, v in keywords.items()}
@@ -743,6 +744,24 @@ class Parser:
         name, loc = self.production_value_loc(p, 2)
         p[0] = param = Parameter(p[1], name, loc=loc)
         self.add_identifiable(param)
+
+    def p_native_no_args(self, p: YaccProduction, /) -> None:
+        """
+        function : NATIVE NAME NAME LP RP SEMI
+        """
+        name, loc = self.production_value_loc(p, 3)
+        p[0] = f = Function(p[2], name, [], loc=loc, is_native=True)
+        self.add_identifiable(f)
+
+    def p_native(self, p: YaccProduction, /) -> None:
+        """
+        function : NATIVE NAME NAME LP def_arguments RP SEMI
+        """
+        name, loc = self.production_value_loc(p, 3)
+        p[0] = f = Function(p[2], name, p[5], loc=loc, is_native=True)
+        self.add_identifiable(f)
+        # Clear the local namespace because parameters of this header were added to it.
+        self.local_namespace.clear()
 
     def p_function_h_no_args(self, p: YaccProduction, /) -> None:
         """

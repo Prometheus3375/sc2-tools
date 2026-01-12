@@ -421,7 +421,9 @@ class Function(Node):
     identifier: str
     arg_list: list[Parameter]
     scope: FunctionScope | None = None
+
     loc: Loc = field(repr=False, hash=False, compare=False, kw_only=True)
+    is_native: bool = field(default=False, kw_only=True)
 
     scope_level: ClassVar[int] = 0
 
@@ -473,7 +475,7 @@ class Struct(Node):
 
     # noinspection PyDataclass
     def __post_init__(self, member_list: list[StructMember], /) -> None:
-        # noinspection PyDunderSlots
+        # noinspection PyDunderSlots,PyUnresolvedReferences
         self.members = {m.identifier: m for m in member_list}
 
 
