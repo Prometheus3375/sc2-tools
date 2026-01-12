@@ -156,7 +156,7 @@ class Parser:
         self.scope_level -= 1
         return result
 
-    def add_identifiable(self, node: Identifiable, /) -> None:
+    def add_identifiable(self, node: Identifiable, /) -> bool:
         """
         Adds the given identifiable to the namespace of its scope level.
         If there is an identifiable with the same name, the next action are performed:
@@ -166,13 +166,16 @@ class Parser:
           - If it was declared in the same scope, emits a re-declaration error.
           - If the scope is different, emits a warning about shadowing.
 
-        - If the present identifiable is a :class:`Parameter`, emits a re-declaration error.
+        - If the present identifiable is a :class:`Parameter` or a :class:`StructMember`
+          emits a re-declaration error.
 
         - If the present identifiable is a :class:`Function`:
 
           - If it is a header and the given identifiable is also a :class:`Function`,
             updates the scope namespace.
           - Otherwise, emits a re-declaration error.
+
+        Returns ``True`` on successful namespace update and ``False`` otherwise.
         """
         name = node.identifier
         scope_level = node.scope_level
@@ -184,8 +187,9 @@ class Parser:
 
         if present is None:
             namespace[name] = node
+            return True
 
-        elif isinstance(present, Variable):
+        if isinstance(present, Variable):
             # Variables can be present at any scope.
             # Re-declaring a variable in the same scope is prohibited,
             # but a global variable can be shadowed by a local one.
@@ -194,34 +198,38 @@ class Parser:
                     f'Variable {present.identifier!r} at {present.loc} is re-declared as '
                     f'{node.type_} at {node.loc}'
                     )
+                return False
             else:
                 namespace[name] = node
                 self.emit_warning(
                     f'Variable {present.identifier!r} at {present.loc} is shadowed by '
                     f'{node.type_} at {node.loc}'
                     )
+                return True
 
-        elif isinstance(present, Parameter):
-            # Parameters are present only in the local scope.
-            # Only other params and variables can be defined there.
-            # Re-declaring parameters is prohibited.
+        if isinstance(present, Parameter) or isinstance(present, StructMember):
+            # Parameters and StructMembers are present only in the local scope,
+            # and their re-declaration is prohibited.
             self.emit_error(
-                f'Parameter {present.identifier!r} '
+                f'{present.type_} {present.identifier!r} '
                 f'at {present.loc} is re-declared as '
                 f'{node.type_} at {node.loc}'
                 )
+            return False
 
-        elif isinstance(present, Function):
+        if isinstance(present, Function):
             if present.is_header and isinstance(node, Function):
                 namespace[name] = node
+                return True
             else:
                 self.emit_error(
                     f'Function {present.identifier!r} '
                     f'at {present.loc} is re-declared as '
                     f'{node.type_} at {node.loc}'
                     )
-        else:
-            assert_never(present)
+                return False
+
+        assert_never(present)
 
     def get_identifiable(self, name: str, /) -> Identifiable | None:
         """
