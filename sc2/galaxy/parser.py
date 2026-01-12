@@ -578,10 +578,21 @@ class Parser:
         """
         expression : L_NOT expression
                    | B_NOT expression
-                   | PLUS expression %prec UNARY
-                   | MINUS expression %prec UNARY
         """
         p[0] = UnaryExpression(p[1], p[2])
+
+    def p_expression_unary_pm(self, p: YaccProduction, /) -> None:
+        """
+        expression : PLUS expression %prec UNARY
+                   | MINUS expression %prec UNARY
+        """
+        op = p[1]
+        ex: Expression = p[2]
+        if isinstance(ex, Literal):
+            ex.value = f'{op}{ex.value}'
+            p[0] = ex
+        else:
+            p[0] = UnaryExpression(op, ex)
 
     def p_expression_binary(self, p: YaccProduction, /) -> None:
         """
