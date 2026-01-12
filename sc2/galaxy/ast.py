@@ -651,7 +651,7 @@ class AbstractFormatter(metaclass=ABCMeta):
         raise NotImplementedError
 
     @abstractmethod
-    def format_scope(self, n: Scope, /) -> str:
+    def format_scope(self, n: AnyScope, /) -> str:
         """
         Formats a scope declaration.
         """
