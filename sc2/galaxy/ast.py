@@ -121,7 +121,7 @@ class Include(Node):
 @dataclass(slots=True)
 class Variable(Node):
     """
-    A terminated variable declaration.
+    A variable declaration with a semicolon.
     """
     value: VarSimple | VarArray | VarAssign
     scope_level: int = field(kw_only=True)
@@ -570,7 +570,7 @@ class AbstractFormatter(metaclass=ABCMeta):
     @abstractmethod
     def format_variable(self, n: Variable, /) -> str:
         """
-        Formats a terminated variable declaration.
+        Formats a variable declaration with a semicolon.
         """
         raise NotImplementedError
 
@@ -668,7 +668,7 @@ class AbstractFormatter(metaclass=ABCMeta):
     @abstractmethod
     def format_empty(self, n: EmptyType, /) -> str:
         """
-        Formats an empty statement
+        Formats an empty statement.
         """
         raise NotImplementedError
 
