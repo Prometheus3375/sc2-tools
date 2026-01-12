@@ -63,6 +63,8 @@ class Parser:
 
     assert GLOBAL_NAMESPACE_SL == Function.scope_level, \
         f'Function.scope_level is different from GLOBAL_NAMESPACE_SL'
+    assert GLOBAL_NAMESPACE_SL == FunctionScope.scope_level, \
+        f'FunctionScope.scope_level is different from GLOBAL_NAMESPACE_SL'
     assert LOCAL_NAMESPACE_SL == Parameter.scope_level, \
         f'Parameter.scope_level is different from LOCAL_NAMESPACE_SL'
 
@@ -405,7 +407,6 @@ class Parser:
 
     start = 'global_statements'
 
-    # todo make sure local variables can be defined only at the start of functions
     # region Parsing rules
     def p_empty(self, p: YaccProduction, /) -> None:
         """
@@ -416,6 +417,7 @@ class Parser:
     def p_init_list(self, p: YaccProduction, /) -> None:
         """
         global_statements : global_statement
+        variables : variable
         statements : statement
         indexes : index
         def_arguments : parameter
@@ -427,6 +429,7 @@ class Parser:
     def p_list_append(self, p: YaccProduction, /) -> None:
         """
         global_statements : global_statements global_statement
+        variables : variables variable
         statements : statements statement
         indexes : indexes index
         members : members member
@@ -459,8 +462,7 @@ class Parser:
         evaluation : empty
                    | assignment
                    | expression
-        statement : variable
-                  | scope
+        statement : scope
                   | if
                   | while
                   | do_while
@@ -645,15 +647,39 @@ class Parser:
         """
         scope : LC statements RC
         """
-        ns = self.dec_scope_level()
-        p[0] = Scope(p[2], ns, scope_level=self.scope_level)
+        self.dec_scope_level()
+        p[0] = Scope(p[2], scope_level=self.scope_level)
 
     def p_scope_empty(self, p: YaccProduction, /) -> None:
         """
         scope : LC RC
         """
+        self.dec_scope_level()
+        p[0] = Scope([], scope_level=self.scope_level)
+
+    def p_function_scope_empty(self, p: YaccProduction, /) -> None:
+        """
+        func_scope : LC RC
+        """
+        self.dec_scope_level()
+        p[0] = FunctionScope([])
+
+    def p_function_scope_simple(self, p: YaccProduction, /) -> None:
+        """
+        func_scope : LC variables RC
+                   | LC statements RC
+        """
         ns = self.dec_scope_level()
-        p[0] = Scope([], ns, scope_level=self.scope_level)
+        p[0] = FunctionScope(p[2], ns)
+
+    def p_function_scope_concat(self, p: YaccProduction, /) -> None:
+        """
+        func_scope : LC variables statements RC
+        """
+        ns = self.dec_scope_level()
+        li: list[Variable] = p[2]
+        li.extend(p[3])
+        p[0] = FunctionScope(li, ns)
 
     def p_if(self, p: YaccProduction, /) -> None:
         """
@@ -738,7 +764,7 @@ class Parser:
 
     def p_function_no_args(self, p: YaccProduction, /) -> None:
         """
-        function : NAME NAME LP RP scope
+        function : NAME NAME LP RP func_scope
         """
         name, loc = self.production_value_loc(p, 2)
         p[0] = f = Function(p[1], name, [], p[5], loc=loc)
@@ -746,7 +772,7 @@ class Parser:
 
     def p_function(self, p: YaccProduction, /) -> None:
         """
-        function : NAME NAME LP def_arguments RP scope
+        function : NAME NAME LP def_arguments RP func_scope
         """
         name, loc = self.production_value_loc(p, 2)
         p[0] = f = Function(p[1], name, p[4], p[6], loc=loc)
