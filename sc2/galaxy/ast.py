@@ -27,6 +27,7 @@ __all__ = (
     'Namespace',
     'Statement',
     'TerminatedEvaluation',
+    'AnyScope',
     'Scope',
     'If',
     'IfElse',
@@ -35,6 +36,7 @@ __all__ = (
     'BreakContinue',
     'Return',
     'Parameter',
+    'FunctionScope',
     'Function',
     'FunctionCall',
     'Struct',
@@ -114,11 +116,12 @@ class Include(Node):
 
 
 @dataclass(slots=True)
-class Variable(Statement):
+class Variable(Node):
     """
     A terminated variable declaration.
     """
     value: VarSimple | VarArray | VarAssign
+    scope_level: int = field(kw_only=True)
 
     @property
     def identifier(self, /) -> str:
@@ -297,8 +300,6 @@ class EmptyType(Node):
 
 Empty = object.__new__(EmptyType)
 type Evaluation = EmptyType | Assignment | Expression
-type Identifiable = Variable | Parameter | Function
-type Namespace = dict[str, Identifiable]
 
 
 def is_evaluation(a: Any, /) -> TypeIs[Evaluation]:
@@ -316,13 +317,17 @@ class TerminatedEvaluation(Statement):
     value: Evaluation
 
 
+type Identifiable = Variable | Parameter | Function
+type Namespace = dict[str, Identifiable]
+type AnyScope = Scope | FunctionScope
+
+
 @dataclass(slots=True)
 class Scope(Statement):
     """
     A scope declaration.
     """
     statements: list[Statement]
-    namespace: Namespace | None = None
 
 
 @dataclass(slots=True)
@@ -395,6 +400,17 @@ class Parameter(Node):
 
 
 @dataclass(slots=True)
+class FunctionScope(Node):
+    """
+    A function scope declaration.
+    """
+    statements: list[Variable | Statement]
+    namespace: Namespace | None = field(default=None, repr=False, hash=False, compare=False)
+
+    scope_level: ClassVar[int] = 0
+
+
+@dataclass(slots=True)
 class Function(Node):
     """
     A function declaration.
@@ -402,7 +418,7 @@ class Function(Node):
     rt_name: str
     identifier: str
     arg_list: list[Parameter]
-    scope: Scope | None = None
+    scope: FunctionScope | None = None
     loc: Loc = field(repr=False, hash=False, compare=False, kw_only=True)
 
     scope_level: ClassVar[int] = 0
