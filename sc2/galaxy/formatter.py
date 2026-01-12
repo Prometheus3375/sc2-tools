@@ -114,8 +114,7 @@ class GalaxyFormatter(AbstractFormatter):
 
     @override
     def format_variable(self, n: Variable, /) -> str:
-        indent = self.rules.indent * n.scope_level
-        return f'{indent}{self.format(n.value)};'
+        return f'{self.rules.indent * n.scope_level}{self.format(n.value)};'
 
     @override
     def format_var_simple(self, n: VarSimple, /) -> str:
@@ -301,9 +300,9 @@ class GalaxyFormatter(AbstractFormatter):
     def format_function(self, n: Function, /) -> str:
         if n.scope:
             if self.rules.opening_curly_on_new_line:
-                scope = f'\n{self.format(n.scope)}'
+                scope = f'\n{self.format_scope(n.scope)}'
             else:
-                scope = f' {self.format(n.scope)}'
+                scope = f' {self.format_scope(n.scope)}'
         else:
             scope = ';'
 
