@@ -39,6 +39,7 @@ __all__ = (
     'FunctionScope',
     'Function',
     'FunctionCall',
+    'StructMember',
     'Struct',
     'is_global_statement',
     'is_global_statements',
@@ -460,7 +461,28 @@ class FunctionCall(Node):
     arg_list: list[Expression]
 
 
-type StructMember = VarSimple | VarArray
+@dataclass(slots=True)
+class StructMember(Node):
+    """
+    A member of a struct.
+    """
+    value: VarSimple | VarArray
+
+    scope_level: ClassVar[int] = 1
+
+    @property
+    def identifier(self, /) -> str:
+        """
+        Identifier of this member.
+        """
+        return self.value.identifier
+
+    @property
+    def loc(self, /) -> Loc:
+        """
+        Location where this member is declared.
+        """
+        return self.value.loc
 
 
 @dataclass(slots=True)
@@ -723,6 +745,13 @@ class AbstractFormatter(metaclass=ABCMeta):
     def format_function_call(self, n: FunctionCall, /) -> str:
         """
         Formats a function call expression.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_struct_member(self, n: StructMember, /) -> str:
+        """
+        Formats a member of a struct.
         """
         raise NotImplementedError
 
