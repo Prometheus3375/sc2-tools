@@ -61,12 +61,43 @@ class Parser:
     Scope level of the local namespace.
     """
 
-    assert GLOBAL_NAMESPACE_SL == Function.scope_level, \
-        f'Function.scope_level is different from GLOBAL_NAMESPACE_SL'
-    assert GLOBAL_NAMESPACE_SL == FunctionScope.scope_level, \
-        f'FunctionScope.scope_level is different from GLOBAL_NAMESPACE_SL'
-    assert LOCAL_NAMESPACE_SL == Parameter.scope_level, \
-        f'Parameter.scope_level is different from LOCAL_NAMESPACE_SL'
+    for __node_t in (ScopeWithNamespace, Function):
+        assert GLOBAL_NAMESPACE_SL == __node_t.scope_level, \
+            f'{__node_t.__name__}.scope_level is different from GLOBAL_NAMESPACE_SL'
+
+    for __node_t in (Parameter, StructMember):
+        assert LOCAL_NAMESPACE_SL == __node_t.scope_level, \
+            f'{__node_t.__name__}.scope_level is different from LOCAL_NAMESPACE_SL'
+
+    del __node_t
+
+    def parse(
+            self,
+            text: str,
+            /,
+            *,
+            debug: bool = False,
+            tracking: bool = False,
+            ) -> GlobalStatements:
+        """
+        Parses the given code and returns the resulting abstract syntax tree.
+        :param text: The code to parse.
+        :param debug: Whether to debug the parsing process
+          at the cost of greatly reduced parsing speed.
+          Defaults to ``False``.
+        :param tracking:
+          Whether to track positional information for grammar symbols.
+          It is already being tracked for tokens.
+          Defaults to ``False``.
+        """
+        if debug:
+            return self._parser.parsedebug(text, self._lexer, debug=yacc_logger, tracking=tracking)
+
+        if tracking:
+            # https://ply.readthedocs.io/en/latest/ply.html#line-number-and-position-tracking
+            return self._parser.parseopt(text, self._lexer, debug=False, tracking=True)
+
+        return self._parser.parseopt_notrack(text, self._lexer)
 
     def __init__(self, /, *, debug_lex: bool = False, debug_yacc: bool = True) -> None:
         for k, v in self.simple_tokens.items():
@@ -214,34 +245,6 @@ class Parser:
         """
         # A flag can be added to stop parsing as soon as an error is occurred.
         logger.error(msg)
-
-    def parse(
-            self,
-            text: str,
-            /,
-            *,
-            debug: bool = False,
-            tracking: bool = False,
-            ) -> GlobalStatements:
-        """
-        Parses the given code and returns the resulting abstract syntax tree.
-        :param text: The code to parse.
-        :param debug: Whether to debug the parsing process
-          at the cost of greatly reduced parsing speed.
-          Defaults to ``False``.
-        :param tracking:
-          Whether to track positional information for grammar symbols.
-          It is already being tracked for tokens.
-          Defaults to ``False``.
-        """
-        if debug:
-            return self._parser.parsedebug(text, self._lexer, debug=yacc_logger, tracking=tracking)
-
-        if tracking:
-            # https://ply.readthedocs.io/en/latest/ply.html#line-number-and-position-tracking
-            return self._parser.parseopt(text, self._lexer, debug=False, tracking=True)
-
-        return self._parser.parseopt_notrack(text, self._lexer)
 
     def make_loc(self, lineno: int, lexpos: int, /) -> Loc:
         """
