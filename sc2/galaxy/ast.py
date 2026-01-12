@@ -29,6 +29,7 @@ __all__ = (
     'TerminatedEvaluation',
     'AnyScope',
     'Scope',
+    'ScopeWithNamespace',
     'If',
     'IfElse',
     'While',
@@ -36,7 +37,6 @@ __all__ = (
     'BreakContinue',
     'Return',
     'Parameter',
-    'FunctionScope',
     'Function',
     'FunctionCall',
     'StructMember',
@@ -320,9 +320,10 @@ class TerminatedEvaluation(Statement):
     value: Evaluation
 
 
-type Identifiable = Variable | Parameter | Function
-type Namespace = dict[str, Identifiable]
-type AnyScope = Scope | FunctionScope
+type Identifiable = Variable | Parameter | Function | StructMember
+type NamespaceI[I: Identifiable] = dict[str, I]
+type Namespace = NamespaceI[Identifiable]
+type AnyScope = Scope | ScopeWithNamespace
 
 
 @dataclass(slots=True)
@@ -331,6 +332,17 @@ class Scope(Statement):
     A scope declaration.
     """
     statements: list[Statement]
+
+
+@dataclass(slots=True)
+class ScopeWithNamespace[T: Node, I: Identifiable](Node):
+    """
+    A scope declaration with a namespace.
+    """
+    statements: list[T]
+    namespace: NamespaceI[I] = field(repr=False, hash=False, compare=False)
+
+    scope_level: ClassVar[int] = 0
 
 
 @dataclass(slots=True)
@@ -403,17 +415,6 @@ class Parameter(Node):
 
 
 @dataclass(slots=True)
-class FunctionScope(Node):
-    """
-    A function scope declaration.
-    """
-    statements: list[Variable | Statement]
-    namespace: Namespace | None = field(default=None, repr=False, hash=False, compare=False)
-
-    scope_level: ClassVar[int] = 0
-
-
-@dataclass(slots=True)
 class Function(Node):
     """
     A function declaration.
@@ -421,7 +422,7 @@ class Function(Node):
     rt_name: str
     identifier: str
     arg_list: list[Parameter]
-    scope: FunctionScope | None = None
+    scope: ScopeWithNamespace[Variable | Statement, Parameter | Variable] | None = None
 
     loc: Loc = field(repr=False, hash=False, compare=False, kw_only=True)
     is_native: bool = field(default=False, kw_only=True)
@@ -443,7 +444,7 @@ class Function(Node):
         return self.scope is None
 
     @property
-    def namespace(self, /) -> Namespace | None:
+    def namespace(self, /) -> NamespaceI[Parameter | Variable] | None:
         """
         Namespace of this function or ``None`` if it is a header.
         This namespace includes its parameters.
