@@ -318,19 +318,13 @@ class GalaxyFormatter(AbstractFormatter):
         return f'{n.identifier}({', '.join(map(self.format, n.arg_list))})'
 
     @override
-    def format_struct(self, n: Struct, /) -> str:
-        b_indent = self.rules.indent * self.rules.indent_curly_braces
-        m_indent = self.rules.indent
-        if self.rules.opening_curly_on_new_line:
-            opening = f'\n{b_indent}{{'
-        else:
-            opening = ' {'
+    def format_struct_member(self, n: StructMember, /) -> str:
+        return f'{self.rules.indent * n.scope_level}{self.format(n.value)};'
 
-        return (
-            f'struct {n.identifier}{opening}\n{m_indent}'
-            f'{f';\n{m_indent}'.join(map(self.format, n.members.values()))}'
-            f';\n{b_indent}}};'
-        )
+    @override
+    def format_struct(self, n: Struct, /) -> str:
+        space = '\n' if self.rules.opening_curly_on_new_line else ' '
+        return f'struct {n.identifier}{space}{self.format_scope(n.scope)};'
 
     def _get_space_before_nested_statement(self, n: Statement, /) -> str:
         if isinstance(n, Scope):
