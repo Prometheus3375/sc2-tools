@@ -316,20 +316,20 @@ class Parser:
         'LE':            r'<=',
         'ASSIGN_SIMPLE': r'=',
         'ASSIGN_OP':     r'(?:[-+*/%&|^]|<<|>>)=',
-        # Keep INT as a separate token or
-        # unite all numbers into one token with \d+ being the last option
-        # because \d+ must be checked as the last option to properly parse floats.
-        # Lex sorts tokens according to their regex length, from greatest to least.
-        'INT':           r'\d+',
-        'INTB':          r'0[bB][01]+|0[xX][0-9a-fA-F]+',
-        'FLOAT':         r'\d+\.\d*|\d*\.\d+',
-        # Define separate tokens for negative numbers
-        # to properly handle binary expressions
-        # when there is no space character after a minus character.
+        # Remember that Lex sorts regexes according to their length, from greatest to least.
+        # Either every regex must match a unique sequence
+        # or more broad ones must be shorter.
+        # Also, do not define tokens for negative numbers
+        # as they can cause issue in parsing.
+        # For example, consider cases below:
         # (expr)-number
-        'N_INT':         r'-\d+',
-        'N_INTB':        r'-(?:0[bB][01]+|0[xX][0-9a-fA-F]+)',
-        'N_FLOAT':       r'-(?:\d+\.\d*|\d*\.\d+)',
+        # var <= (expr)-number
+        'ZERO':          r'0+',
+        'INT_B':         r'0[bB][01]+',
+        'INT_O':         r'0[0-7]+',
+        'INT_D':         r'[1-9]\d*',
+        'INT_H':         r'0[xX][0-9a-fA-F]+',
+        'FLOAT':         r'\d+\.\d*|\d*\.\d+',
         'STRING':        r'"(?:[^\\\n]|\\.)*?"',
         }
 
@@ -454,9 +454,6 @@ class Parser:
                          | variable
                          | function
                          | struct
-        negative_number : N_INT
-                        | N_INTB
-                        | N_FLOAT
         expression : literal
                    | assignable
                    | function_call
@@ -549,10 +546,12 @@ class Parser:
 
     def p_literal(self, p: YaccProduction, /) -> None:
         """
-        literal : INT
-                | INTB
+        literal : ZERO
+                | INT_B
+                | INT_O
+                | INT_D
+                | INT_H
                 | FLOAT
-                | negative_number
                 | STRING
         """
         p[0] = Literal(p[1])
@@ -612,12 +611,6 @@ class Parser:
         expression : LP expression RP
         """
         p[0] = PExpression(p[2])
-
-    def p_expression_negative(self, p: YaccProduction, /) -> None:
-        """
-        expression : expression negative_number
-        """
-        p[0] = BinaryExpression(p[1], '-', Literal(p[2][1:]))
 
     def p_terminated_evaluation(self, p: YaccProduction, /) -> None:
         """
