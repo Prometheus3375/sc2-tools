@@ -700,6 +700,13 @@ class AbstractFormatter(metaclass=ABCMeta):
         raise NotImplementedError
 
     @abstractmethod
+    def format_parameter(self, n: Parameter, /) -> str:
+        """
+        Formats a parameter of a function.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
     def format_function(self, n: Function, /) -> str:
         """
         Formats a function declaration.
