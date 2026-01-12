@@ -1,7 +1,7 @@
 __all__ = 'parse_code',
 
 from collections import deque
-from logging import getLogger
+from logging import DEBUG, getLogger
 from os.path import dirname
 from typing import assert_never
 
@@ -133,6 +133,7 @@ class Parser:
         self.global_namespace: Namespace = {}
         self.local_namespace: Namespace = {}
 
+    # region Private methods
     def inc_scope_level(self, /) -> None:
         """
         Increases scope level.
@@ -266,6 +267,8 @@ class Parser:
         token: LexToken = p.slice[index]
         return token.value, self.token_loc(token)
 
+    # endregion
+
     # region Lexer tokens
     keywords = {
         'null':     'NULL',
@@ -390,23 +393,17 @@ class Parser:
             logger.info(f'EOF is reached')
             return
 
-        last = self._parser.symstack[-1]
-        if isinstance(last, YaccSymbol):
-            msg = f'Last symbol in the stack is {last.type!r}'
-            if hasattr(last, 'value'):
-                value = repr(last.value)
-                if len(value) > ply.yacc.resultlimit:
-                    p1_end = ply.yacc.resultlimit // 2
-                    p2_start = p1_end - ply.yacc.resultlimit
-                    value = f'{value[:p1_end]} ... {value[p2_start:]}'
-                msg = f'{msg} with value {value}'
-        else:
-            msg = f'Last element in the stack is {last!r}'
+        logger.error(f'Unexpected {t.value!r} (token {t.type!r}) at {self.token_loc(t)}')
+        if logger.isEnabledFor(DEBUG):
+            last_states = self._parser.statestack[-3:]
+            last_symbols = ', '.join(
+                repr(s.type if isinstance(s, YaccSymbol) else s)
+                for s in self._parser.symstack[-3:]
+                )
+            n = len(last_states)
+            noun = 'state is' if n == 1 else f'{n} states are'
+            logger.debug(f'Last {noun} {last_states} with symbols [{last_symbols}] as results')
 
-        logger.error(
-            f'Unexpected token {t.type!r} with value {t.value!r} '
-            f'at {self.token_loc(t)}. {msg}',
-            )
         self._parser.errok()
 
     start = 'global_statements'
