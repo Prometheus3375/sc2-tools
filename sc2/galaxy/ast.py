@@ -49,10 +49,12 @@ __all__ = (
     'AbstractFormatter',
     )
 
+import gc
 from abc import ABCMeta, abstractmethod
 from collections import deque
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
+from inspect import signature
 from typing import Any, ClassVar, NamedTuple, Self, TypeAliasType, TypeIs, Union
 
 
@@ -497,16 +499,8 @@ class AbstractFormatter(metaclass=ABCMeta):
     """
 
     def __init_subclass__(cls, /) -> None:
-        from inspect import signature
-
-        cls.type2format = {}
-        for method_name in AbstractFormatter.__abstractmethods__:
-            method = getattr(cls, method_name)
-            if getattr(method, '__isabstractmethod__', False):
-                continue
-
-            param = signature(method).parameters['n']
-            cls.type2format[param.annotation] = method
+        if not hasattr(cls, '__abstractmethods__'):
+            cls.type2format = _make_type2format(cls)
 
     def format(self, node: Node, /) -> str:
         """
@@ -726,3 +720,40 @@ class AbstractFormatter(metaclass=ABCMeta):
         Formats a struct declaration.
         """
         raise NotImplementedError
+
+
+def _make_type2format(cls, /) -> dict[type[Node], Callable[[AbstractFormatter, Node], str]]:
+    type2format = {}
+    for method_name in AbstractFormatter.__abstractmethods__:
+        method = getattr(cls, method_name)
+        a = signature(method).parameters['n'].annotation
+        if isinstance(a, type):
+            types = (a,)
+        elif isinstance(a, TypeAliasType) and isinstance(a.__value__, Union):
+            types = (_unwrap_named_union(a))
+        else:
+            types = ()
+
+        for t in types:
+            existing = type2format.setdefault(t, method)
+            if existing is not method:
+                raise TypeError(
+                    f'formatting method for type {t} is defined twice: '
+                    f'{existing} and {method}',
+                    )
+
+    return type2format
+
+
+# Clear duplicated dataclasses.
+gc.collect()
+_node_subclasses: set[type] = set(Node.__subclasses__())
+# No need to define a method for a statement.
+_node_subclasses.discard(Statement)
+_types_in_abstract_methods = _make_type2format(AbstractFormatter).keys()
+assert _types_in_abstract_methods >= _node_subclasses, \
+    f'{AbstractFormatter.__name__} does not define methods for the next node types: ' \
+    + ', '.join(map(repr, _node_subclasses - _types_in_abstract_methods))
+
+del _node_subclasses
+del _types_in_abstract_methods
