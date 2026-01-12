@@ -54,7 +54,7 @@ import gc
 from abc import ABCMeta, abstractmethod
 from collections import deque
 from collections.abc import Callable, Iterator
-from dataclasses import InitVar, dataclass, field
+from dataclasses import dataclass, field
 from inspect import signature
 from typing import Any, ClassVar, NamedTuple, Self, TypeAliasType, TypeIs, Union
 
@@ -492,14 +492,14 @@ class Struct(Node):
     A struct declaration.
     """
     identifier: str
-    members: dict[str, StructMember] = field(init=False)
+    scope: ScopeWithNamespace[StructMember, StructMember]
 
-    member_list: InitVar[list[StructMember]]
-
-    # noinspection PyDataclass
-    def __post_init__(self, member_list: list[StructMember], /) -> None:
-        # noinspection PyDunderSlots,PyUnresolvedReferences
-        self.members = {m.identifier: m for m in member_list}
+    @property
+    def members(self, /) -> NamespaceI[StructMember]:
+        """
+        Members of this struct.
+        """
+        return self.scope.namespace
 
 
 def _unwrap_named_union(t: TypeAliasType, /) -> Iterator[type]:
