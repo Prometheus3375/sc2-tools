@@ -53,7 +53,7 @@ import gc
 from abc import ABCMeta, abstractmethod
 from collections import deque
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import InitVar, dataclass, field
 from inspect import signature
 from typing import Any, ClassVar, NamedTuple, Self, TypeAliasType, TypeIs, Union
 
@@ -458,13 +458,23 @@ class FunctionCall(Node):
     arg_list: list[Expression]
 
 
+type StructMember = VarSimple | VarArray
+
+
 @dataclass(slots=True)
 class Struct(Node):
     """
     A struct declaration.
     """
     identifier: str
-    members: list[VarSimple | VarArray]
+    members: dict[str, StructMember] = field(init=False)
+
+    member_list: InitVar[list[StructMember]]
+
+    # noinspection PyDataclass
+    def __post_init__(self, member_list: list[StructMember], /) -> None:
+        # noinspection PyDunderSlots
+        self.members = {m.identifier: m for m in member_list}
 
 
 def _unwrap_named_union(t: TypeAliasType, /) -> Iterator[type]:

@@ -328,7 +328,7 @@ class GalaxyFormatter(AbstractFormatter):
 
         return (
             f'struct {n.identifier}{opening}\n{m_indent}'
-            f'{f';\n{m_indent}'.join(map(self.format, n.members))}'
+            f'{f';\n{m_indent}'.join(map(self.format, n.members.values()))}'
             f';\n{b_indent}}};'
         )
 
