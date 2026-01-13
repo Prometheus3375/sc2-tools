@@ -79,7 +79,7 @@ class Node:
     __slots__ = ()
 
     @property
-    def type_(self, /) -> str:
+    def nt_name(self, /) -> str:
         """
         Type name of this node.
         """

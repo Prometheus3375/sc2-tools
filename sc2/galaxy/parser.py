@@ -176,14 +176,14 @@ class Parser:
             if scope_level == present.scope_level:
                 self.emit_error(
                     f'Variable {present.identifier!r} at {present.loc} is re-declared as '
-                    f'{node.type_} at {node.loc}'
+                    f'{node.nt_name} at {node.loc}'
                     )
                 return False
             else:
                 namespace[name] = node
                 self.emit_warning(
                     f'Variable {present.identifier!r} at {present.loc} is shadowed by '
-                    f'{node.type_} at {node.loc}'
+                    f'{node.nt_name} at {node.loc}'
                     )
                 return True
 
@@ -195,15 +195,15 @@ class Parser:
                 self.emit_error(
                     f'Function {present.identifier!r} '
                     f'at {present.loc} is re-declared as '
-                    f'{node.type_} at {node.loc}'
+                    f'{node.nt_name} at {node.loc}'
                     )
                 return False
 
         if isinstance(present, (Parameter, StructMember, Struct)):
             self.emit_error(
-                f'{present.type_} {present.identifier!r} '
+                f'{present.nt_name} {present.identifier!r} '
                 f'at {present.loc} is re-declared as '
-                f'{node.type_} at {node.loc}'
+                f'{node.nt_name} at {node.loc}'
                 )
             return False
 
