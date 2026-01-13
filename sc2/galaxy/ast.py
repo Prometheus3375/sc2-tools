@@ -436,8 +436,8 @@ class Function(Node):
     parameters: list[Parameter]
     scope: ScopeWithNamespace[Variable | Statement, Parameter | Variable] | None = None
 
-    loc: Loc = field(repr=False, hash=False, compare=False, kw_only=True)
     is_native: bool = field(default=False, kw_only=True)
+    loc: Loc = field(repr=False, hash=False, compare=False, kw_only=True)
 
     scope_level: ClassVar[int] = ScopeWithNamespace.scope_level
 
@@ -514,6 +514,8 @@ class Struct(Node):
     """
     identifier: str
     scope: ScopeWithNamespace[StructMember, StructMember]
+
+    loc: Loc = field(repr=False, hash=False, compare=False, kw_only=True)
 
     scope_level: ClassVar[int] = ScopeWithNamespace.scope_level
 

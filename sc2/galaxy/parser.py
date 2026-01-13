@@ -793,7 +793,8 @@ class Parser:
         """
         struct : STRUCT NAME struct_scope SEMI
         """
-        p[0] = s = Struct(p[2], p[3])
+        name, loc = self.production_value_loc(p, 2)
+        p[0] = s = Struct(name, p[3], loc=loc)
         self.add_identifiable(s)
 
     # endregion
