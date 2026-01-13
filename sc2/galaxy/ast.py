@@ -96,15 +96,6 @@ LOCAL_NAMESPACE_SL = 1
 Scope level of the local namespace.
 """
 
-
-@dataclass(kw_only=True, slots=True)
-class Statement(Node):
-    """
-    Base class for all non-global statements.
-    """
-    scope_level: int
-
-
 type GlobalStatement = Include | Variable | Function | Struct
 type GlobalStatements = list[GlobalStatement]
 
@@ -323,6 +314,14 @@ def is_evaluation(a: Any, /) -> TypeIs[Evaluation]:
     Whether the given object is of type ``Evaluation``.
     """
     return isinstance(a, _EvaluationClasses)
+
+
+@dataclass(kw_only=True, slots=True)
+class Statement(Node):
+    """
+    Base class for all non-global statements.
+    """
+    scope_level: int
 
 
 @dataclass(slots=True)
