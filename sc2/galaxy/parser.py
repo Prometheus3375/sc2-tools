@@ -146,14 +146,11 @@ class Parser:
           - If it was declared in the same scope, emits a re-declaration error.
           - If the scope is different, emits a warning about shadowing.
 
-        - If the present identifiable is a :class:`Function`:
+        - If the present identifiable is a function header
+          and the given identifiable is also a :class:`Function` with the same signature,
+          updates the scope namespace.
 
-          - If it is a header and the given identifiable is also a :class:`Function`,
-            updates the scope namespace.
-          - Otherwise, emits a re-declaration error.
-
-        - If the present identifiable is a :class:`Parameter`, :class:`StructMember`
-          or :class:`Struct`, emits a re-declaration error.
+        - In any other case emits a re-declaration error.
 
         Returns ``True`` on successful namespace update and ``False`` otherwise.
         """
@@ -189,25 +186,23 @@ class Parser:
 
         if isinstance(present, Function):
             if present.is_header and isinstance(node, Function):
-                namespace[name] = node
-                return True
-            else:
-                self.emit_error(
-                    f'Function {present.identifier!r} '
-                    f'at {present.loc} is re-declared as '
-                    f'{node.nt_name} at {node.loc}'
-                    )
-                return False
+                if present.compare_signatures(node):
+                    namespace[name] = node
+                    return True
+                else:
+                    self.emit_error(
+                        f'Function header {present.identifier!r} '
+                        f'at {present.loc} is implemented at {node.loc}'
+                        f'with incompatible signature'
+                        )
+                    return False
 
-        if isinstance(present, (Parameter, StructMember, Struct)):
-            self.emit_error(
-                f'{present.nt_name} {present.identifier!r} '
-                f'at {present.loc} is re-declared as '
-                f'{node.nt_name} at {node.loc}'
-                )
-            return False
-
-        assert_never(present)
+        self.emit_error(
+            f'{present.nt_name} {present.identifier!r} '
+            f'at {present.loc} is re-declared as '
+            f'{node.nt_name} at {node.loc}'
+            )
+        return False
 
     def get_identifiable(self, name: str, /) -> Identifiable | None:
         """

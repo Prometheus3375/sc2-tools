@@ -308,9 +308,9 @@ class GalaxyFormatter(AbstractFormatter):
 
         return (
             f'{'native ' if n.is_native else ''}'
-            f'{n.rt_name} {n.identifier}'
+            f'{n.return_type} {n.identifier}'
             f'{' ' if self.rules.space_after_function_name_in_declaration else ''}'
-            f'({', '.join(map(self.format_parameter, n.arg_list))}){scope}'
+            f'({', '.join(map(self.format_parameter, n.parameters))}){scope}'
         )
 
     @override

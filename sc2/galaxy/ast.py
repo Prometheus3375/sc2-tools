@@ -432,9 +432,9 @@ class Function(Node):
     """
     A function declaration.
     """
-    rt_name: str
+    return_type: str
     identifier: str
-    arg_list: list[Parameter]
+    parameters: list[Parameter]
     scope: ScopeWithNamespace[Variable | Statement, Parameter | Variable] | None = None
 
     loc: Loc = field(repr=False, hash=False, compare=False, kw_only=True)
@@ -464,6 +464,15 @@ class Function(Node):
         """
         if self.scope is None: return None
         return self.scope.namespace
+
+    def compare_signatures(self, other: Function, /) -> bool:
+        """
+        Returns ``True`` if this function has the same signature as the other function
+        and ``False`` otherwise.
+
+        A signature includes function parameters and its return type.
+        """
+        return self.return_type == other.return_type and self.parameters == other.parameters
 
 
 @dataclass(slots=True)
