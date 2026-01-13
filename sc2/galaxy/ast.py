@@ -1,6 +1,8 @@
 __all__ = (
     'Loc',
     'Node',
+    'GLOBAL_NAMESPACE_SL',
+    'LOCAL_NAMESPACE_SL',
     'GlobalStatement',
     'GlobalStatements',
     'Include',
@@ -82,6 +84,17 @@ class Node:
         Type name of this node.
         """
         return self.__class__.__name__
+
+
+GLOBAL_NAMESPACE_SL = 0
+"""
+Scope level of the global namespace.
+"""
+
+LOCAL_NAMESPACE_SL = 1
+"""
+Scope level of the local namespace.
+"""
 
 
 @dataclass(kw_only=True, slots=True)
@@ -342,7 +355,7 @@ class ScopeWithNamespace[T: Node, I: Identifiable](Node):
     statements: list[T]
     namespace: NamespaceI[I] = field(repr=False, hash=False, compare=False)
 
-    scope_level: ClassVar[int] = 0
+    scope_level: ClassVar[int] = GLOBAL_NAMESPACE_SL
 
 
 @dataclass(slots=True)
@@ -411,7 +424,7 @@ class Parameter(Node):
     identifier: str
     loc: Loc = field(repr=False, hash=False, compare=False, kw_only=True)
 
-    scope_level: ClassVar[int] = 1
+    scope_level: ClassVar[int] = LOCAL_NAMESPACE_SL
 
 
 @dataclass(slots=True)
@@ -427,7 +440,7 @@ class Function(Node):
     loc: Loc = field(repr=False, hash=False, compare=False, kw_only=True)
     is_native: bool = field(default=False, kw_only=True)
 
-    scope_level: ClassVar[int] = 0
+    scope_level: ClassVar[int] = ScopeWithNamespace.scope_level
 
     @property
     def has_body(self, /) -> bool:
@@ -469,7 +482,7 @@ class StructMember(Node):
     """
     value: VarSimple | VarArray
 
-    scope_level: ClassVar[int] = 1
+    scope_level: ClassVar[int] = LOCAL_NAMESPACE_SL
 
     @property
     def identifier(self, /) -> str:

@@ -51,26 +51,6 @@ class Parser:
     """
     Stateful code parser for Galaxy script.
     """
-    GLOBAL_NAMESPACE_SL = 0
-    """
-    Scope level of the global namespace.
-    """
-
-    LOCAL_NAMESPACE_SL = 1
-    """
-    Scope level of the local namespace.
-    """
-
-    for __node_t in (ScopeWithNamespace, Function):
-        assert GLOBAL_NAMESPACE_SL == __node_t.scope_level, \
-            f'{__node_t.__name__}.scope_level is different from GLOBAL_NAMESPACE_SL'
-
-    for __node_t in (Parameter, StructMember):
-        assert LOCAL_NAMESPACE_SL == __node_t.scope_level, \
-            f'{__node_t.__name__}.scope_level is different from LOCAL_NAMESPACE_SL'
-
-    del __node_t
-
     def parse(
             self,
             text: str,
@@ -147,7 +127,7 @@ class Parser:
         returns a copy of the local namespace and clears it.
         Otherwise, returns ``None``.
         """
-        if self.scope_level == self.LOCAL_NAMESPACE_SL:
+        if self.scope_level == LOCAL_NAMESPACE_SL:
             result = self.local_namespace
             self.local_namespace = {}
         else:
@@ -180,7 +160,7 @@ class Parser:
         name = node.identifier
         scope_level = node.scope_level
         present = self.get_identifiable(name)
-        if scope_level == self.GLOBAL_NAMESPACE_SL:
+        if scope_level == GLOBAL_NAMESPACE_SL:
             namespace = self.global_namespace
         else:
             namespace = self.local_namespace
