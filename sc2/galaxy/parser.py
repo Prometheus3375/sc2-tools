@@ -146,14 +146,14 @@ class Parser:
           - If it was declared in the same scope, emits a re-declaration error.
           - If the scope is different, emits a warning about shadowing.
 
-        - If the present identifiable is a :class:`Parameter` or a :class:`StructMember`
-          emits a re-declaration error.
-
         - If the present identifiable is a :class:`Function`:
 
           - If it is a header and the given identifiable is also a :class:`Function`,
             updates the scope namespace.
           - Otherwise, emits a re-declaration error.
+
+        - If the present identifiable is a :class:`Parameter`, :class:`StructMember`
+          or :class:`Struct`, emits a re-declaration error.
 
         Returns ``True`` on successful namespace update and ``False`` otherwise.
         """
@@ -187,16 +187,6 @@ class Parser:
                     )
                 return True
 
-        if isinstance(present, Parameter) or isinstance(present, StructMember):
-            # Parameters and StructMembers are present only in the local scope,
-            # and their re-declaration is prohibited.
-            self.emit_error(
-                f'{present.type_} {present.identifier!r} '
-                f'at {present.loc} is re-declared as '
-                f'{node.type_} at {node.loc}'
-                )
-            return False
-
         if isinstance(present, Function):
             if present.is_header and isinstance(node, Function):
                 namespace[name] = node
@@ -208,6 +198,14 @@ class Parser:
                     f'{node.type_} at {node.loc}'
                     )
                 return False
+
+        if isinstance(present, (Parameter, StructMember, Struct)):
+            self.emit_error(
+                f'{present.type_} {present.identifier!r} '
+                f'at {present.loc} is re-declared as '
+                f'{node.type_} at {node.loc}'
+                )
+            return False
 
         assert_never(present)
 
@@ -800,6 +798,7 @@ class Parser:
         """
         struct : STRUCT NAME struct_scope SEMI
         """
-        p[0] = Struct(p[2], p[3])
+        p[0] = s = Struct(p[2], p[3])
+        self.add_identifiable(s)
 
     # endregion

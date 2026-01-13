@@ -333,7 +333,7 @@ class TerminatedEvaluation(Statement):
     value: Evaluation
 
 
-type Identifiable = Variable | Parameter | Function | StructMember
+type Identifiable = Variable | Parameter | Function | StructMember | Struct
 type NamespaceI[I: Identifiable] = dict[str, I]
 type Namespace = NamespaceI[Identifiable]
 type AnyScope = Scope | ScopeWithNamespace
@@ -506,6 +506,8 @@ class Struct(Node):
     """
     identifier: str
     scope: ScopeWithNamespace[StructMember, StructMember]
+
+    scope_level: ClassVar[int] = ScopeWithNamespace.scope_level
 
     @property
     def members(self, /) -> NamespaceI[StructMember]:
