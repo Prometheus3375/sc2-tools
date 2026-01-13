@@ -315,7 +315,7 @@ class GalaxyFormatter(AbstractFormatter):
 
     @override
     def format_function_call(self, n: FunctionCall, /) -> str:
-        return f'{n.identifier}({', '.join(map(self.format, n.arg_list))})'
+        return f'{n.identifier}({', '.join(map(self.format, n.arguments))})'
 
     @override
     def format_struct_member(self, n: StructMember, /) -> str:

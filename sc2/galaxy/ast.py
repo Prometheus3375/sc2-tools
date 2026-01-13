@@ -481,7 +481,7 @@ class FunctionCall(Node):
     A function call expression.
     """
     identifier: str
-    arg_list: list[Expression]
+    arguments: list[Expression]
 
 
 @dataclass(slots=True)
