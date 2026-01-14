@@ -292,6 +292,7 @@ class PExpression(Node):
     expression: Expression
 
 
+@final
 class EmptyType(Node):
     """
     An empty statement.
@@ -299,7 +300,7 @@ class EmptyType(Node):
     __slots__ = ()
 
     def __init__(self, /) -> None:
-        raise TypeError(f'cannot instantiate type {EmptyType.__qualname__!r}')
+        raise TypeError(f'cannot instantiate type {EmptyType.__name__!r}')
 
     def __repr__(self, /) -> str:
         return 'Empty'
