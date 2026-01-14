@@ -65,7 +65,7 @@ class Type(metaclass=ABCMeta):
 
     @property
     @abstractmethod
-    def is_declarable(self, /) -> str:
+    def is_declarable(self, /) -> bool:
         """
         Whether this type can be used in variable declarations.
         """
@@ -73,7 +73,7 @@ class Type(metaclass=ABCMeta):
 
     @property
     @abstractmethod
-    def is_assignable(self, /) -> str:
+    def is_assignable(self, /) -> bool:
         """
         Whether variables of this type can be assigned.
         """
@@ -81,7 +81,7 @@ class Type(metaclass=ABCMeta):
 
     @property
     @abstractmethod
-    def is_returnable(self, /) -> str:
+    def is_returnable(self, /) -> bool:
         """
         Whether this type can be returned from function calls.
         """
