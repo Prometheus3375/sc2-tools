@@ -3,13 +3,13 @@ __all__ = 'parse_code',
 from collections import deque
 from logging import DEBUG, getLogger
 from os.path import dirname
-from typing import assert_never
 
 import ply
 from ply.lex import LexToken, lex
 from ply.yacc import YaccProduction, YaccSymbol, yacc
 
 from .ast import *
+from .types import BUILTIN_TYPES
 
 logger = getLogger(__name__)
 lex_logger = getLogger(ply.lex.__name__)
@@ -141,29 +141,35 @@ class Parser:
         Adds the given identifiable to the namespace of its scope level.
         If there is an identifiable with the same name, the next action are performed:
 
-        - If the present identifiable is a :class:`Variable`:
+        - If the present identifiable is a variable:
 
           - If it was declared in the same scope, emits a re-declaration error.
           - If the scope is different, emits a warning about shadowing.
 
         - If the present identifiable is a function header
-          and the given identifiable is also a :class:`Function` with the same signature,
+          and the given identifiable is also a function with the same signature,
           updates the scope namespace.
 
         - In any other case emits a re-declaration error.
 
         Returns ``True`` on successful namespace update and ``False`` otherwise.
         """
-        name = node.identifier
+        identifier = node.identifier
+        if identifier in BUILTIN_TYPES:
+            self.emit_error(
+                f'Cannot use builtin type {identifier!r} '
+                f'as a name for {node.nt_name} declared at {node.loc}'
+                )
+
         scope_level = node.scope_level
-        present = self.get_identifiable(name)
+        present = self.get_identifiable(identifier)
         if scope_level == GLOBAL_NAMESPACE_SL:
             namespace = self.global_namespace
         else:
             namespace = self.local_namespace
 
         if present is None:
-            namespace[name] = node
+            namespace[identifier] = node
             return True
 
         if isinstance(present, Variable):
@@ -172,33 +178,33 @@ class Parser:
             # but a global variable can be shadowed by a local one.
             if scope_level == present.scope_level:
                 self.emit_error(
-                    f'Variable {present.identifier!r} at {present.loc} is re-declared as '
+                    f'Variable {identifier!r} at {present.loc} is re-declared as '
                     f'{node.nt_name} at {node.loc}'
                     )
                 return False
             else:
-                namespace[name] = node
+                namespace[identifier] = node
                 self.emit_warning(
-                    f'Variable {present.identifier!r} at {present.loc} is shadowed by '
+                    f'Variable {identifier!r} at {present.loc} is shadowed by '
                     f'{node.nt_name} at {node.loc}'
                     )
                 return True
 
         if isinstance(present, Function):
-            if present.is_header and isinstance(node, Function):
+            if present.is_header and isinstance(node, Function) and node.has_body:
                 if present.compare_signatures(node):
-                    namespace[name] = node
+                    namespace[identifier] = node
                     return True
                 else:
                     self.emit_error(
-                        f'Function header {present.identifier!r} '
+                        f'Function header {identifier!r} '
                         f'at {present.loc} is implemented at {node.loc}'
                         f'with incompatible signature'
                         )
                     return False
 
         self.emit_error(
-            f'{present.nt_name} {present.identifier!r} '
+            f'{present.nt_name} {identifier!r} '
             f'at {present.loc} is re-declared as '
             f'{node.nt_name} at {node.loc}'
             )
