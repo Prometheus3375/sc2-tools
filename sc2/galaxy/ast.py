@@ -200,6 +200,7 @@ def is_global_statements(a: Any, /) -> TypeIs[GlobalStatements]:
     return isinstance(a, list) and all(map(is_global_statement, a))
 
 
+@final
 @dataclass(slots=True)
 class Include(Node):
     """
@@ -208,6 +209,7 @@ class Include(Node):
     library_name: str
 
 
+@final
 @dataclass(slots=True)
 class Index(Node):
     """
@@ -226,6 +228,7 @@ def is_indexes(a: Any, /) -> TypeIs[Indexes]:
     return isinstance(a, list) and all(isinstance(i, Index) for i in a)
 
 
+@final
 @dataclass(slots=True)
 class Variable(Identifiable):
     """
@@ -254,6 +257,7 @@ def is_assignable(a: Any, /) -> TypeIs[Assignable]:
     return isinstance(a, _AssignableClasses)
 
 
+@final
 @dataclass(slots=True)
 class Assignment(Node):
     """
@@ -264,6 +268,7 @@ class Assignment(Node):
     value: Expression
 
 
+@final
 @dataclass(slots=True)
 class Identifier(Expression):
     """
@@ -276,6 +281,7 @@ class Identifier(Expression):
     is_const: bool = field(kw_only=True)
 
 
+@final
 @dataclass(slots=True)
 class MemberAccess(Expression):
     """
@@ -291,6 +297,7 @@ class MemberAccess(Expression):
         return self.member.type
 
 
+@final
 @dataclass(slots=True)
 class Literal(Expression):
     """
@@ -357,6 +364,7 @@ LiteralFalse = Literal('false', False, type=TypeBool)
 LiteralTrue = Literal('true', True, type=TypeBool)
 
 
+@final
 @dataclass(slots=True)
 class UnaryExpression(Expression):
     """
@@ -374,6 +382,7 @@ class UnaryExpression(Expression):
         return self.expression.is_const
 
 
+@final
 @dataclass(slots=True)
 class BinaryExpression(Expression):
     """
@@ -393,6 +402,7 @@ class BinaryExpression(Expression):
         return self.op_l.is_const and self.op_r.is_const
 
 
+@final
 @dataclass(slots=True)
 class PExpression(Expression):
     """
@@ -442,6 +452,7 @@ class Statement(Node):
     scope_level: int
 
 
+@final
 @dataclass(slots=True)
 class TerminatedEvaluation(Statement):
     """
@@ -453,6 +464,7 @@ class TerminatedEvaluation(Statement):
 type AnyScope = Scope | ScopeWithNamespace
 
 
+@final
 @dataclass(slots=True)
 class Scope(Statement):
     """
@@ -461,6 +473,7 @@ class Scope(Statement):
     statements: list[Statement]
 
 
+@final
 @dataclass(slots=True)
 class ScopeWithNamespace[T: Node, I: Identifiable](Node):
     """
@@ -472,6 +485,7 @@ class ScopeWithNamespace[T: Node, I: Identifiable](Node):
     scope_level: ClassVar[int] = GLOBAL_NAMESPACE_SL
 
 
+@final
 @dataclass(slots=True)
 class If(Statement):
     """
@@ -481,6 +495,7 @@ class If(Statement):
     then_statement: Statement
 
 
+@final
 @dataclass(slots=True)
 class IfElse(Statement):
     """
@@ -492,6 +507,7 @@ class IfElse(Statement):
     else_statement: Statement | None
 
 
+@final
 @dataclass(slots=True)
 class While(Statement):
     """
@@ -502,6 +518,7 @@ class While(Statement):
     at_least_once: bool = False
 
 
+@final
 @dataclass(slots=True)
 class For(Statement):
     """
@@ -513,6 +530,7 @@ class For(Statement):
     statement: Statement
 
 
+@final
 @dataclass(slots=True)
 class BreakContinue(Statement):
     """
@@ -521,6 +539,7 @@ class BreakContinue(Statement):
     keyword: str
 
 
+@final
 @dataclass(slots=True)
 class Return(Statement):
     """
@@ -529,6 +548,7 @@ class Return(Statement):
     value: Expression | None = None
 
 
+@final
 @dataclass(slots=True)
 class Parameter(Identifiable):
     """
@@ -542,6 +562,7 @@ class Parameter(Identifiable):
     scope_level: ClassVar[int] = LOCAL_NAMESPACE_SL
 
 
+@final
 @dataclass(slots=True)
 class Function(Identifiable):
     """
@@ -594,6 +615,7 @@ class Function(Identifiable):
         return self.return_type == other.return_type and self.parameters == other.parameters
 
 
+@final
 @dataclass(slots=True)
 class FunctionCall(Expression):
     """
@@ -606,6 +628,7 @@ class FunctionCall(Expression):
     is_const: ClassVar[bool] = False
 
 
+@final
 @dataclass(slots=True)
 class StructMember(Identifiable):
     """
@@ -623,6 +646,7 @@ class StructMember(Identifiable):
         return len(self.indexes)
 
 
+@final
 @dataclass(slots=True)
 class Struct(Identifiable, Type):
     """
