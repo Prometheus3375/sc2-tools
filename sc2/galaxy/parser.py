@@ -312,7 +312,7 @@ class Parser:
         return token.value, self.token_loc(token)
 
     def t_error(self, t: LexToken, /) -> None:
-        logger.error(f'Invalid token {t.value!r} at {self.token_loc(t)}')
+        logger.critical(f'Invalid token {t.value!r} at {self.token_loc(t)}')
         self._lexer.skip(len(t.value))
 
     def p_error(self, t: LexToken | None, /) -> None:
@@ -320,7 +320,7 @@ class Parser:
             logger.info(f'EOF is reached')
             return
 
-        logger.error(f'Unexpected {t.value!r} (token {t.type!r}) at {self.token_loc(t)}')
+        logger.critical(f'Unexpected {t.value!r} (token {t.type!r}) at {self.token_loc(t)}')
         if logger.isEnabledFor(DEBUG):
             last_states = self._parser.statestack[-3:]
             last_symbols = ', '.join(
