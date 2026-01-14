@@ -628,7 +628,7 @@ class Parser:
             self.emit_error(f'Unknown identifier {identifier!r} at {loc}')
 
         else:
-            type_ = idf.type
+            type_ = idf.identifier_type
             is_const = idf.is_const
             dimensions = len(indexes)
             if idf.dimensions != dimensions:
@@ -930,13 +930,14 @@ class Parser:
         """
         identifier, loc = self.production_value_loc(p, 1)
         idf = self.get_identifiable(identifier)
-        if isinstance(idf, Function):
-            type_ = idf.return_type
-            # todo verify size and types of the argument list
-
-        elif idf is None:
+        if idf is None:
             type_ = TypeAny
             self.emit_error(f'Unknown identifier {identifier!r} at {loc}')
+
+        elif isinstance(idf, Function):
+            type_ = idf.identifier_type
+
+            # todo verify size and types of the argument list
 
         else:
             type_ = TypeAny
