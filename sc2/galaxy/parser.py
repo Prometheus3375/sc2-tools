@@ -620,7 +620,7 @@ class Parser:
         assignable : NAME indexes
         """
         identifier, loc = self.production_value_loc(p, 1)
-        indexes = p[2] if len(p) == 3 else []
+        indexes: Indexes = p[2] if len(p) == 3 else []
         idf = self.get_identifiable(identifier)
         if idf is None:
             type_ = TypeAny
@@ -840,7 +840,7 @@ class Parser:
         """
         if : IF LP expression RP statement ELSE statement
         """
-        st = p[7]
+        st: Statement = p[7]
         if isinstance(st, IfElse):
             st.else_if_statements.appendleft(
                 If(st.condition, st.then_statement, scope_level=self.scope_level),
