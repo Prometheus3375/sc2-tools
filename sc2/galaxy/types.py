@@ -44,7 +44,7 @@ __all__ = (
 
 from abc import ABCMeta, abstractmethod
 from dataclasses import dataclass, field
-from typing import final
+from typing import ClassVar, final
 
 
 class Type(metaclass=ABCMeta):
@@ -61,20 +61,29 @@ class Type(metaclass=ABCMeta):
         """
         raise NotImplementedError
 
-    is_declarable = True
-    """
-    Whether this type can be used in variable declarations.
-    """
+    @property
+    @abstractmethod
+    def is_declarable(self, /) -> str:
+        """
+        Whether this type can be used in variable declarations.
+        """
+        raise NotImplementedError
 
-    is_assignable = True
-    """
-    Whether variables of this type can be assigned.
-    """
+    @property
+    @abstractmethod
+    def is_assignable(self, /) -> str:
+        """
+        Whether variables of this type can be assigned.
+        """
+        raise NotImplementedError
 
-    is_returnable = True
-    """
-    Whether this type can be returned from function calls.
-    """
+    @property
+    @abstractmethod
+    def is_returnable(self, /) -> str:
+        """
+        Whether this type can be returned from function calls.
+        """
+        raise NotImplementedError
 
 
 BUILTIN_TYPES: dict[str, Type] = {}
@@ -113,9 +122,13 @@ class BuiltinType(Type):
     """
     type_name: str = field()
 
+    is_declarable: ClassVar[bool] = True
+    is_assignable: ClassVar[bool] = True
+    is_returnable: ClassVar[bool] = True
+
     # noinspection PyDataclass
     def __post_init__(self, /) -> None:
-        existing = BUILTIN_TYPES.setdefault(self.name, self)
+        existing = BUILTIN_TYPES.setdefault(self.type_name, self)
         if existing is not self:
             raise ValueError(
                 f'{self.__class__.__name__} with name {self.type_name!r} '
@@ -129,6 +142,10 @@ class UnknownType(Type):
     Any undefined type.
     """
     type_name: str = field()
+
+    is_declarable: ClassVar[bool] = True
+    is_assignable: ClassVar[bool] = True
+    is_returnable: ClassVar[bool] = True
 
 
 TypeAbilCmd = BuiltinType('abilcmd')
