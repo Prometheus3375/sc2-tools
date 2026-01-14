@@ -95,28 +95,6 @@ A mapping between type literal and :class:`BuiltinType` instances.
 
 
 @final
-class TypeVoidType(Type):
-    """
-    Class for void type.
-    """
-    type_name = 'void'
-    is_declarable = False
-    is_assignable = False
-    is_returnable = True
-
-    __slots__ = ()
-
-    def __init__(self, /) -> None:
-        raise TypeError(f'cannot instantiate type {TypeVoidType.__name__!r}')
-
-    def __repr__(self, /) -> str:
-        return 'TypeVoid'
-
-
-TypeVoid = object.__new__(TypeVoidType)
-BUILTIN_TYPES[TypeVoid.type_name] = TypeVoid
-
-
 @dataclass(frozen=True, slots=True)
 class BuiltinType(Type):
     """
@@ -124,8 +102,14 @@ class BuiltinType(Type):
     """
     type_name: str = field()
 
-    is_declarable: ClassVar[bool] = True
-    is_assignable: ClassVar[bool] = True
+    @property
+    def is_declarable(self, /) -> bool:
+        return self is not TypeVoid
+
+    @property
+    def is_assignable(self, /) -> bool:
+        return self is not TypeVoid
+
     is_returnable: ClassVar[bool] = True
 
     def __init__(self, type_name: str, /) -> None:
