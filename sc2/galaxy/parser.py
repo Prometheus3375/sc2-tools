@@ -344,7 +344,7 @@ class Parser:
         'INT_O':         r'0[0-7]+',
         'INT_D':         r'[1-9]\d*',
         'INT_H':         r'0[xX][0-9a-fA-F]+',
-        'FLOAT':         r'\d+\.\d*|\d*\.\d+',
+        'FIXED':         r'\d+\.\d*|\d*\.\d+',
         'STRING':        r'"(?:[^\\\n]|\\.)*?"',
         }
 
