@@ -120,7 +120,8 @@ class BuiltinType(Type):
             raise ValueError(f'{self.__class__.__name__}({type_name!r}) is already defined')
 
 
-@dataclass(slots=True)
+@final
+@dataclass(frozen=True, slots=True)
 class UnknownType(Type):
     """
     Any undefined type.
