@@ -110,13 +110,15 @@ class BuiltinType(Type):
 
     @property
     def is_declarable(self, /) -> bool:
-        return self is not TypeVoid
+        return self not in _types_non_declarable
 
     @property
     def is_assignable(self, /) -> bool:
-        return self is not TypeVoid
+        return self not in _types_non_assignable
 
-    is_returnable: ClassVar[bool] = True
+    @property
+    def is_returnable(self, /) -> bool:
+        return self not in _types_non_returnable
 
     def __init__(self, type_name: str, /) -> None:
         object.__setattr__(self, 'type_name', type_name)
@@ -153,6 +155,10 @@ TypeAny = BuiltinType('')
 TypeNull = BuiltinType('null')
 TypeVoid = BuiltinType('void')
 TypeStruct = BuiltinType('struct')
+
+_types_non_declarable = frozenset({TypeAny, TypeNull, TypeStruct, TypeVoid})
+_types_non_assignable = frozenset({TypeNull, TypeStruct, TypeVoid})
+_types_non_returnable = frozenset({TypeNull, TypeStruct})
 
 TypeBool = BuiltinType('bool')
 TypeByte = BuiltinType('byte')
