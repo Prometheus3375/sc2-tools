@@ -3,6 +3,7 @@ __all__ = (
     'BUILTIN_TYPES',
     'BuiltinType',
     'UnknownType',
+    'TypeStruct',
     'TypeVoid',
     'TypeNull',
     'TypeAny',
@@ -136,6 +137,7 @@ class UnknownType(Type):
 TypeAny = BuiltinType('')
 TypeNull = BuiltinType('null')
 TypeVoid = BuiltinType('void')
+TypeStruct = BuiltinType('struct')
 
 TypeBool = BuiltinType('bool')
 TypeByte = BuiltinType('byte')
