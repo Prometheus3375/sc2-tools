@@ -43,6 +43,7 @@ __all__ = (
     'TypeWave',
     'TypeWaveInfo',
     'TypeWaveTarget',
+    'TypesNumeric',
     )
 
 from abc import ABCMeta, abstractmethod
@@ -143,6 +144,7 @@ TypeBool = BuiltinType('bool')
 TypeByte = BuiltinType('byte')
 TypeInt = BuiltinType('int')
 TypeFixed = BuiltinType('fixed')
+TypesNumeric = frozenset((TypeByte, TypeInt, TypeFixed))
 
 TypePoint = BuiltinType('point')
 
