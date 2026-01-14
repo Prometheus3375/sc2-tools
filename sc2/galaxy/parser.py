@@ -617,31 +617,10 @@ class Parser:
     def p_assignable(self, p: YaccProduction, /) -> None:
         """
         assignable : NAME
-        """
-        identifier, loc = self.production_value_loc(p, 1)
-        idf = self.get_identifiable(identifier)
-        if idf is None:
-            type_ = TypeAny
-            is_const = False
-            self.emit_error(f'Unknown identifier {identifier!r} at {loc}')
-
-        else:
-            type_ = idf.type
-            is_const = idf.is_const
-            if idf.dimensions != 0:
-                self.emit_error(
-                    f'Array {identifier!r} at {loc} '
-                    f'must specify {idf.dimensions} dimensions, got 0'
-                    )
-
-        p[0] = Identifier(identifier, [], type=type_, is_const=is_const)
-
-    def p_assignable_index(self, p: YaccProduction, /) -> None:
-        """
         assignable : NAME indexes
         """
         identifier, loc = self.production_value_loc(p, 1)
-        indexes = p[2]
+        indexes = p[2] if len(p) == 3 else []
         idf = self.get_identifiable(identifier)
         if idf is None:
             type_ = TypeAny
