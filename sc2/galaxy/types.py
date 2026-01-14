@@ -117,7 +117,7 @@ TypeVoid = object.__new__(TypeVoidType)
 BUILTIN_TYPES[TypeVoid.type_name] = TypeVoid
 
 
-@dataclass(slots=True)
+@dataclass(frozen=True, slots=True)
 class BuiltinType(Type):
     """
     Any type that is built into Galaxy script.
@@ -128,14 +128,12 @@ class BuiltinType(Type):
     is_assignable: ClassVar[bool] = True
     is_returnable: ClassVar[bool] = True
 
-    # noinspection PyDataclass
-    def __post_init__(self, /) -> None:
+    def __init__(self, type_name: str, /) -> None:
+        object.__setattr__(self, 'type_name', type_name)
+
         existing = BUILTIN_TYPES.setdefault(self.type_name, self)
         if existing is not self:
-            raise ValueError(
-                f'{self.__class__.__name__} with name {self.type_name!r} '
-                f'already defined as {existing!r}'
-                )
+            raise ValueError(f'{self.__class__.__name__}({type_name!r}) is already defined')
 
 
 @dataclass(slots=True)
@@ -188,3 +186,13 @@ TypeUnitRef = BuiltinType('unitref')
 TypeWave = BuiltinType('wave')
 TypeWaveInfo = BuiltinType('waveinfo')
 TypeWaveTarget = BuiltinType('wavetarget')
+
+
+# noinspection PyUnusedLocal
+def __init__(self, type_name: str, /) -> None:
+    raise TypeError(f'cannot instantiate type {BuiltinType.__name__!r}')
+
+
+__init__.__qualname__ = BuiltinType.__init__.__qualname__
+BuiltinType.__init__ = __init__
+del __init__
