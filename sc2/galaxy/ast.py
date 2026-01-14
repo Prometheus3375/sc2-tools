@@ -375,7 +375,7 @@ class UnaryExpression(Expression):
 
 
 @dataclass(slots=True)
-class BinaryExpression(Node):
+class BinaryExpression(Expression):
     """
     An expression with binary operator.
     """
@@ -394,7 +394,7 @@ class BinaryExpression(Node):
 
 
 @dataclass(slots=True)
-class PExpression(Node):
+class PExpression(Expression):
     """
     An expression within parenthesis.
     """
