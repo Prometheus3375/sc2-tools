@@ -7,18 +7,17 @@ __all__ = (
     'GlobalStatements',
     'Include',
     'Variable',
-    'VarSimple',
-    'VarArray',
-    'VarAssign',
     'Index',
     'Indexes',
     'Assignable',
     'Assignment',
     'Identifier',
-    'IndexedIdentifier',
     'MemberAccess',
     'Expression',
     'Literal',
+    'LiteralNull',
+    'LiteralFalse',
+    'LiteralTrue',
     'UnaryExpression',
     'BinaryExpression',
     'PExpression',
@@ -47,7 +46,6 @@ __all__ = (
     'is_global_statements',
     'is_indexes',
     'is_assignable',
-    'is_expression',
     'is_evaluation',
     'AbstractFormatter',
     )
@@ -60,7 +58,7 @@ from dataclasses import dataclass, field
 from inspect import signature
 from typing import Any, ClassVar, NamedTuple, Self, TypeAliasType, TypeIs, Union, final
 
-from .types import Type
+from .types import *
 
 
 class Loc(NamedTuple):
@@ -88,39 +86,79 @@ class Node:
         return self.__class__.__name__
 
 
+@dataclass(slots=True)
 class Identifiable(Node, metaclass=ABCMeta):
     """
-    Base class for node with an identifier, scope level and location.
+    Base class for nodes with identifier and other properties.
     """
-    __slots__ = ()
+    @property
+    @abstractmethod
+    def type(self, /) -> Type:
+        """
+        Type of this identifiable.
+        """
+        raise NotImplementedError
+
+    @property
+    @abstractmethod
+    def dimensions(self, /) -> int:
+        """
+        Number of dimensions of this identifiable.
+        """
+        raise NotImplementedError
 
     @property
     @abstractmethod
     def identifier(self, /) -> str:
         """
-        Identifier of this node.
+        Identifier of this identifiable.
         """
         raise NotImplementedError
 
     @property
     @abstractmethod
-    def scope_level(self, /) -> str:
+    def is_const(self, /) -> bool:
         """
-        Scope level of this node.
+        Whether this identifiable has a constant value.
         """
         raise NotImplementedError
 
     @property
     @abstractmethod
-    def loc(self, /) -> str:
+    def scope_level(self, /) -> int:
         """
-        Location of this node.
+        Scope level of this identifiable.
         """
         raise NotImplementedError
 
+    loc: Loc = field(repr=False, hash=False, compare=False, kw_only=True)
+    """
+    Location of this identifiable.
+    """
 
-type NamespaceI[I: Identifiable] = dict[str, I]
-type Namespace = NamespaceI[Identifiable]
+
+class Expression(Node, metaclass=ABCMeta):
+    """
+    Base class for all expressions.
+    """
+    __slots__ = ()
+
+    @property
+    @abstractmethod
+    def type(self, /) -> Type:
+        """
+        Type of this expression.
+        """
+        raise NotImplementedError
+
+    @property
+    @abstractmethod
+    def is_const(self, /) -> Type:
+        """
+        Whether this expression is known at compile time.
+        """
+        raise NotImplementedError
+
 
 GLOBAL_NAMESPACE_SL = 0
 """
@@ -132,6 +170,8 @@ LOCAL_NAMESPACE_SL = 1
 Scope level of the local namespace.
 """
 
+type NamespaceI[I: Identifiable] = dict[str, I]
+type Namespace = NamespaceI[Identifiable]
 type GlobalStatement = Include | Variable | Function | Struct
 type GlobalStatements = list[GlobalStatement]
 
@@ -159,62 +199,6 @@ class Include(Node):
 
 
 @dataclass(slots=True)
-class Variable(Identifiable):
-    """
-    A variable declaration with a semicolon.
-    """
-    value: VarSimple | VarArray | VarAssign
-    scope_level: int = field(kw_only=True)
-
-    @property
-    def identifier(self, /) -> str:
-        """
-        Identifier of this variable.
-        """
-        return self.value.identifier
-
-    @property
-    def loc(self, /) -> Loc:
-        """
-        Location where this variable is declared.
-        """
-        return self.value.loc
-
-
-@dataclass(slots=True)
-class VarSimple(Node):
-    """
-    A simple variable declaration.
-    """
-    type_name: str
-    identifier: str
-    loc: Loc = field(repr=False, hash=False, compare=False, kw_only=True)
-
-
-@dataclass(slots=True)
-class VarArray(Node):
-    """
-    An array variable declaration.
-    """
-    type_name: str
-    indexes: Indexes
-    identifier: str
-    loc: Loc = field(repr=False, hash=False, compare=False, kw_only=True)
-
-
-@dataclass(slots=True)
-class VarAssign(Node):
-    """
-    A variable declaration with a value.
-    """
-    type_name: str
-    identifier: str
-    value: Expression
-    is_const: bool = False
-    loc: Loc = field(repr=False, hash=False, compare=False, kw_only=True)
-
-
-@dataclass(slots=True)
 class Index(Node):
     """
     A singular index declaration.
@@ -223,7 +207,6 @@ class Index(Node):
 
 
 type Indexes = list[Index]
-type Assignable = Identifier | IndexedIdentifier | MemberAccess
 
 
 def is_indexes(a: Any, /) -> TypeIs[Indexes]:
@@ -231,6 +214,27 @@ def is_indexes(a: Any, /) -> TypeIs[Indexes]:
     Whether the given object is of type ``Indexes``.
     """
     return isinstance(a, list) and all(isinstance(i, Index) for i in a)
+
+
+@dataclass(slots=True)
+class Variable(Identifiable):
+    """
+    A variable declaration.
+    """
+    type: Type = field()
+    indexes: Indexes
+    identifier: str = field()
+    value: Expression | None = None
+
+    is_const: bool = field(default=False, kw_only=True)
+    scope_level: int = field(kw_only=True)
+
+    @property
+    def dimensions(self, /) -> int:
+        return len(self.indexes)
+
+
+type Assignable = Identifier | MemberAccess
 
 
 def is_assignable(a: Any, /) -> TypeIs[Assignable]:
@@ -251,63 +255,113 @@ class Assignment(Node):
 
 
 @dataclass(slots=True)
-class Identifier(Node):
+class Identifier(Expression):
     """
     An identifier.
     """
-    name: str
-
-
-@dataclass(slots=True)
-class IndexedIdentifier(Node):
-    """
-    An identifier with indexes.
-    """
-    name: str
+    identifier: str
     indexes: Indexes
 
+    type: Type = field(kw_only=True)
+    is_const: bool = field(kw_only=True)
+
 
 @dataclass(slots=True)
-class MemberAccess(Node):
+class MemberAccess(Expression):
     """
     An assignable with member access.
     """
     parent: Assignable
     member: Assignable
 
+    is_const: ClassVar[bool] = False
 
-type Expression = (
-        Literal
-        | Assignable
-        | FunctionCall
-        | UnaryExpression
-        | BinaryExpression
-        | PExpression
-)
-
-
-def is_expression(a: Any, /) -> TypeIs[Expression]:
-    """
-    Whether the given object is of type ``Expression``.
-    """
-    return isinstance(a, _ExpressionClasses)
+    @property
+    def type(self, /) -> Type:
+        return self.member.type
 
 
 @dataclass(slots=True)
-class Literal(Node):
+class Literal(Expression):
     """
     A literal expression.
     """
-    value: None | bool | str
+    value: str
+    python_value: None | bool | int | float | str
+
+    type: Type = field(kw_only=True)
+    is_const: ClassVar[bool] = True
+
+    @classmethod
+    def integer(cls, value: str, base: int, /) -> Self:
+        """
+        Creates an integer literal with an appropriate type.
+        """
+        python_value = int(value, base)
+        if python_value in BOUNDS_BYTE:
+            type_ = TypeByte
+        else:
+            type_ = TypeInt
+
+        return cls(value, python_value, type=type_)
+
+    @classmethod
+    def fixed(cls, value: str, /) -> Self:
+        """
+        Creates :class:`TypeFixed` literal.
+        """
+        return cls(value, float(value), type=TypeFixed)
+
+    @classmethod
+    def string(cls, value: str, /) -> Self:
+        """
+        Creates :class:`TypeString` literal.
+        """
+        return cls(value, value[1:-1], type=TypeString)
+
+    def merge_unary(self, sign: str, /) -> bool:
+        """
+        Attempts to merge a unary operator with this literal.
+        Returns ``True`` on success and ``False`` otherwise.
+        """
+        if self.type not in TypesNumeric:
+            return False
+
+        if self.value[0] == '-' or self.value[0] == '+':
+            return False
+
+        match sign:
+            case '-':
+                self.value = f'-{self.value}'
+                self.python_value = -self.python_value
+            case '+':
+                self.value = f'+{self.value}'
+            case unknown:
+                raise ValueError(f'unknown sign {unknown!r}')
+
+        return True
+
+
+LiteralNull = Literal('null', None, type=TypeNull)
+LiteralFalse = Literal('false', False, type=TypeBool)
+LiteralTrue = Literal('true', True, type=TypeBool)
 
 
 @dataclass(slots=True)
-class UnaryExpression(Node):
+class UnaryExpression(Expression):
     """
     An expression with unary operator.
     """
     operator: str
     expression: Expression
+
+    @property
+    def type(self, /) -> Type:
+        return self.expression.type
+
+    @property
+    def is_const(self, /) -> Type:
+        return self.expression.is_const
 
 
 @dataclass(slots=True)
@@ -319,6 +373,15 @@ class BinaryExpression(Node):
     operator: str
     op_r: Expression
 
+    @property
+    def type(self, /) -> Type:
+        # todo return proper type
+        return TypeAny
+
+    @property
+    def is_const(self, /) -> Type:
+        return self.op_l.is_const and self.op_r.is_const
+
 
 @dataclass(slots=True)
 class PExpression(Node):
@@ -326,6 +389,14 @@ class PExpression(Node):
     An expression within parenthesis.
     """
     expression: Expression
+
+    @property
+    def type(self, /) -> Type:
+        return self.expression.type
+
+    @property
+    def is_const(self, /) -> Type:
+        return self.expression.is_const
 
 
 @final
@@ -453,10 +524,11 @@ class Parameter(Identifiable):
     """
     A parameter of a function.
     """
-    type_name: str
+    type: Type = field()
     identifier: str = field()
-    loc: Loc = field(repr=False, hash=False, compare=False, kw_only=True)
 
+    dimensions: ClassVar[int] = 0
+    is_const: ClassVar[bool] = False
     scope_level: ClassVar[int] = LOCAL_NAMESPACE_SL
 
 
@@ -465,15 +537,19 @@ class Function(Identifiable):
     """
     A function declaration.
     """
-    return_type: str
+    return_type: Type
     identifier: str = field()
     parameters: list[Parameter]
     scope: ScopeWithNamespace[Variable | Statement, Parameter | Variable] | None = None
-
     is_native: bool = field(default=False, kw_only=True)
-    loc: Loc = field(repr=False, hash=False, compare=False, kw_only=True)
 
-    scope_level: ClassVar[int] = ScopeWithNamespace.scope_level
+    dimensions: ClassVar[int] = 0
+    is_const: ClassVar[bool] = True
+    scope_level: ClassVar[int] = GLOBAL_NAMESPACE_SL
+
+    def type(self, /) -> Type:
+        # todo create funcref and cache it in an attribute
+        return TypeAny
 
     @property
     def has_body(self, /) -> bool:
@@ -509,12 +585,15 @@ class Function(Identifiable):
 
 
 @dataclass(slots=True)
-class FunctionCall(Node):
+class FunctionCall(Expression):
     """
     A function call expression.
     """
     identifier: str
     arguments: list[Expression]
+
+    type: Type = field(kw_only=True)
+    is_const: ClassVar[bool] = False
 
 
 @dataclass(slots=True)
@@ -522,23 +601,16 @@ class StructMember(Identifiable):
     """
     A member of a struct.
     """
-    value: VarSimple | VarArray
+    type: Type = field()
+    indexes: Indexes
+    identifier: str = field()
 
+    is_const: ClassVar[bool] = False
     scope_level: ClassVar[int] = LOCAL_NAMESPACE_SL
 
     @property
-    def identifier(self, /) -> str:
-        """
-        Identifier of this member.
-        """
-        return self.value.identifier
-
-    @property
-    def loc(self, /) -> Loc:
-        """
-        Location where this member is declared.
-        """
-        return self.value.loc
+    def dimensions(self, /) -> int:
+        return len(self.indexes)
 
 
 @dataclass(slots=True)
@@ -549,18 +621,12 @@ class Struct(Identifiable, Type):
     identifier: str = field()
     scope: ScopeWithNamespace[StructMember, StructMember]
 
-    loc: Loc = field(repr=False, hash=False, compare=False, kw_only=True)
+    type: ClassVar[Type] = TypeStruct
+    dimensions: ClassVar[int] = 0
+    is_const: ClassVar[bool] = True
+    scope_level: ClassVar[int] = GLOBAL_NAMESPACE_SL
 
-    scope_level: ClassVar[int] = ScopeWithNamespace.scope_level
-
-    @property
-    def members(self, /) -> NamespaceI[StructMember]:
-        """
-        Members of this struct.
-        """
-        return self.scope.namespace
-
-    # Type attributes
+    # region Type attributes
     is_declarable: ClassVar[bool] = True
     is_assignable: ClassVar[bool] = False
     is_returnable: ClassVar[bool] = False
@@ -568,6 +634,15 @@ class Struct(Identifiable, Type):
     @property
     def type_name(self, /) -> str:
         return self.identifier
+
+    # endregion
+
+    @property
+    def members(self, /) -> NamespaceI[StructMember]:
+        """
+        Members of this struct.
+        """
+        return self.scope.namespace
 
 
 def _unwrap_named_union(t: TypeAliasType, /) -> Iterator[type]:
@@ -586,7 +661,6 @@ def _unwrap_named_union(t: TypeAliasType, /) -> Iterator[type]:
 
 _GlobalStatementClasses = tuple(_unwrap_named_union(GlobalStatement))
 _AssignableClasses = tuple(_unwrap_named_union(Assignable))
-_ExpressionClasses = tuple(_unwrap_named_union(Expression))
 _EvaluationClasses = tuple(_unwrap_named_union(Evaluation))
 
 
@@ -598,7 +672,7 @@ class AbstractFormatter(metaclass=ABCMeta):
 
     type2format: dict[type[Node], Callable[[Self, Node], str]]
     """
-    Mapping between types and their format function.
+    Mapping between node types and their format method.
     """
 
     def __init_subclass__(cls, /) -> None:
@@ -636,34 +710,6 @@ class AbstractFormatter(metaclass=ABCMeta):
         raise NotImplementedError
 
     @abstractmethod
-    def format_variable(self, n: Variable, /) -> str:
-        """
-        Formats a variable declaration with a semicolon.
-        """
-        raise NotImplementedError
-
-    @abstractmethod
-    def format_var_simple(self, n: VarSimple, /) -> str:
-        """
-        Formats a simple variable declaration.
-        """
-        raise NotImplementedError
-
-    @abstractmethod
-    def format_var_array(self, n: VarArray, /) -> str:
-        """
-        Formats an array variable declaration.
-        """
-        raise NotImplementedError
-
-    @abstractmethod
-    def format_var_assign(self, n: VarAssign, /) -> str:
-        """
-        Formats a variable declaration with a value.
-        """
-        raise NotImplementedError
-
-    @abstractmethod
     def format_index(self, n: Index, /) -> str:
         """
         Formats a singular index declaration.
@@ -678,6 +724,13 @@ class AbstractFormatter(metaclass=ABCMeta):
         raise NotImplementedError
 
     @abstractmethod
+    def format_variable(self, n: Variable, /) -> str:
+        """
+        Formats a variable declaration with a semicolon.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
     def format_assignment(self, n: Assignment, /) -> str:
         """
         Formats an assignment.
@@ -688,13 +741,6 @@ class AbstractFormatter(metaclass=ABCMeta):
     def format_identifier(self, n: Identifier, /) -> str:
         """
         Formats an identifier.
-        """
-        raise NotImplementedError
-
-    @abstractmethod
-    def format_indexed_identifier(self, n: IndexedIdentifier, /) -> str:
-        """
-        Formats an identifier with indexes.
         """
         raise NotImplementedError
 
@@ -861,6 +907,7 @@ _node_subclasses: set[type] = set(Node.__subclasses__())
 # No need to define methods for abstract classes.
 _node_subclasses.discard(Identifiable)
 _node_subclasses.discard(Statement)
+_node_subclasses.discard(Expression)
 _types_in_abstract_methods = _make_type2format(AbstractFormatter).keys()
 assert _types_in_abstract_methods >= _node_subclasses, \
     f'{AbstractFormatter.__name__} does not define methods for the next node types: ' \
