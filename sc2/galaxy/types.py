@@ -4,6 +4,8 @@ __all__ = (
     'BuiltinType',
     'UnknownType',
     'TypeVoid',
+    'TypeNull',
+    'TypeAny',
     'TypeAbilCmd',
     'TypeActor',
     'TypeActorScope',
@@ -148,6 +150,8 @@ class UnknownType(Type):
     is_returnable: ClassVar[bool] = True
 
 
+TypeNull = BuiltinType('null')
+TypeAny = BuiltinType('')
 TypeAbilCmd = BuiltinType('abilcmd')
 TypeActor = BuiltinType('actor')
 TypeActorScope = BuiltinType('actorscope')
