@@ -9,7 +9,7 @@ from ply.lex import LexToken, lex
 from ply.yacc import YaccProduction, YaccSymbol, yacc
 
 from .ast import *
-from .types import BUILTIN_TYPES
+from .types import BOUNDS_INT, BUILTIN_TYPES, FIXED_MAX, FIXED_MIN, Type, TypeAny, UnknownType
 
 logger = getLogger(__name__)
 lex_logger = getLogger(ply.lex.__name__)
@@ -112,6 +112,7 @@ class Parser:
         self.scope_level = 0
         self.global_namespace: Namespace = {}
         self.local_namespace: Namespace = {}
+        self.unknown_types: dict[str, UnknownType] = {}
 
     # region Private methods
     def inc_scope_level(self, /) -> None:
@@ -220,6 +221,62 @@ class Parser:
             node = self.global_namespace.get(name)
 
         return node
+
+    def get_type(self, name: str, loc: Loc, /) -> Type:
+        """
+        Returns :class:`Type` associated with the given name.
+        If there is no such type or this name is associated with non-type,
+        emits an error and returns an instance of :class:`UnknownType`.
+        """
+        type_ = BUILTIN_TYPES.get(name)
+        if type_ is not None:
+            return type_
+
+        idf = self.get_identifiable(name)
+        if isinstance(idf, Struct):
+            return idf
+
+        if idf is None:
+            msg = f'Unknown type {name!r} at {loc}'
+        else:
+            msg = f'Identifier {name!r} cannot be used as type at {loc}'
+
+        self.emit_error(msg)
+        unknown = self.unknown_types.get(name)
+        if unknown is None:
+            unknown = self.unknown_types[name] = UnknownType(name)
+
+        return unknown
+
+    def get_type_from_production(
+            self,
+            p: YaccProduction,
+            index: int,
+            /,
+            declarable: bool = False,
+            assignable: bool = False,
+            returnable: bool = False,
+            ) -> tuple[Type, Loc]:
+        """
+        Gets a token from the given :class:`YaccProduction` at the given index,
+        gets its location and then calls :func:`get_type` with its value.
+        Then for every flag set to ``True`` emit an error
+        if the resulting type has such flag set to ``False``.
+
+        Returns the type and its location.
+        """
+        name, loc = self.production_value_loc(p, index)
+        type_ = self.get_type(name, loc)
+        if declarable and not type_.is_declarable:
+            self.emit_error(f'Type {name!r} cannot be used in declarations at {loc}')
+
+        if assignable and not type_.is_assignable:
+            self.emit_error(f'Type {name!r} cannot be used in assignments and parameters at {loc}')
+
+        if returnable and not type_.is_returnable:
+            self.emit_error(f'Type {name!r} cannot be used as a return type at {loc}')
+
+        return type_, loc
 
     def emit_warning(self, msg: str, /) -> None:
         """
@@ -477,47 +534,75 @@ class Parser:
         """
         p[0] = Include(p[2])
 
-    def p_variable(self, p: YaccProduction, /) -> None:
+    def p_variable_scalar(self, p: YaccProduction, /) -> None:
         """
-        variable : var_simple SEMI
-                 | var_array SEMI
-                 | var_assign SEMI
+        variable : NAME NAME SEMI
         """
-        p[0] = v = Variable(p[1], scope_level=self.scope_level)
+        type_, type_loc = self.get_type_from_production(p, 1, declarable=True)
+        p[0] = v = Variable(
+            type=type_,
+            indexes=[],
+            identifier=p[2],
+            scope_level=self.scope_level,
+            loc=type_loc,
+            )
         self.add_identifiable(v)
 
-    def p_var_simple(self, p: YaccProduction, /) -> None:
+    def p_variable_array(self, p: YaccProduction, /) -> None:
         """
-        var_simple : NAME NAME
+        variable : NAME indexes NAME SEMI
         """
-        name, loc = self.production_value_loc(p, 2)
-        p[0] = VarSimple(p[1], name, loc=loc)
+        type_, type_loc = self.get_type_from_production(p, 1, declarable=True)
+        p[0] = v = Variable(
+            type=type_,
+            indexes=p[2],
+            identifier=p[3],
+            scope_level=self.scope_level,
+            loc=type_loc,
+            )
+        self.add_identifiable(v)
 
-    def p_var_array(self, p: YaccProduction, /) -> None:
+    def p_variable_assign(self, p: YaccProduction, /) -> None:
         """
-        var_array : NAME indexes NAME
+        variable : NAME NAME ASSIGN_SIMPLE expression SEMI
         """
-        name, loc = self.production_value_loc(p, 3)
-        p[0] = VarArray(p[1], p[2], name, loc=loc)
+        type_, type_loc = self.get_type_from_production(p, 1, declarable=True, assignable=True)
+        expression: Expression = p[4]
+        # todo check that expression is compatible with type
+        p[0] = v = Variable(
+            type=type_,
+            indexes=[],
+            identifier=p[2],
+            value=expression,
+            scope_level=self.scope_level,
+            loc=type_loc,
+            )
+        self.add_identifiable(v)
 
-    def p_var_assign(self, p: YaccProduction, /) -> None:
+    def p_variable_const(self, p: YaccProduction, /) -> None:
         """
-        var_assign : NAME NAME ASSIGN_SIMPLE expression
+        variable : CONST NAME NAME ASSIGN_SIMPLE expression SEMI
         """
-        name, loc = self.production_value_loc(p, 2)
-        p[0] = VarAssign(p[1], name, p[4], loc=loc)
-
-    def p_var_const(self, p: YaccProduction, /) -> None:
-        """
-        var_assign : CONST NAME NAME ASSIGN_SIMPLE expression
-        """
-        name, loc = self.production_value_loc(p, 3)
-        p[0] = VarAssign(p[2], name, p[5], is_const=True, loc=loc)
+        loc = self.token_loc(p.slice[1])
+        type_, type_loc = self.get_type_from_production(p, 2, declarable=True, assignable=True)
+        expression: Expression = p[5]
+        # todo check that expression is const and compatible with type
+        p[0] = v = Variable(
+            type=type_,
+            indexes=[],
+            identifier=p[3],
+            value=expression,
+            is_const=True,
+            scope_level=self.scope_level,
+            loc=loc,
+            )
+        self.add_identifiable(v)
 
     def p_index(self, p: YaccProduction, /) -> None:
         """
         index : LB expression RB
         """
+        # todo expression type must be int and const
         p[0] = Index(p[2])
 
     def p_assignment(self, p: YaccProduction, /) -> None:
@@ -525,55 +610,133 @@ class Parser:
         assignment : assignable ASSIGN_SIMPLE expression
                    | assignable ASSIGN_OP expression
         """
+        # todo check that assignable is not const, has assignable type
+        #  and expression has a compatible type
         p[0] = Assignment(p[1], p[2], p[3])
 
     def p_assignable(self, p: YaccProduction, /) -> None:
         """
         assignable : NAME
         """
-        p[0] = Identifier(p[1])
+        identifier, loc = self.production_value_loc(p, 1)
+        idf = self.get_identifiable(identifier)
+        if idf is None:
+            type_ = TypeAny
+            is_const = False
+            self.emit_error(f'Unknown identifier {identifier!r} at {loc}')
+
+        else:
+            type_ = idf.type
+            is_const = idf.is_const
+            if idf.dimensions != 0:
+                self.emit_error(
+                    f'Array {identifier!r} at {loc} '
+                    f'must specify {idf.dimensions} dimensions, got 0'
+                    )
+
+        p[0] = Identifier(identifier, [], type=type_, is_const=is_const)
 
     def p_assignable_index(self, p: YaccProduction, /) -> None:
         """
         assignable : NAME indexes
         """
-        p[0] = IndexedIdentifier(p[1], p[2])
+        identifier, loc = self.production_value_loc(p, 1)
+        indexes = p[2]
+        idf = self.get_identifiable(identifier)
+        if idf is None:
+            type_ = TypeAny
+            is_const = False
+            self.emit_error(f'Unknown identifier {identifier!r} at {loc}')
+
+        else:
+            type_ = idf.type
+            is_const = idf.is_const
+            dimensions = len(indexes)
+            if idf.dimensions != dimensions:
+                self.emit_error(
+                    f'Array {identifier!r} at {loc} '
+                    f'must specify {idf.dimensions} dimensions, got {dimensions}'
+                    )
+
+        p[0] = Identifier(identifier, indexes, type=type_, is_const=is_const)
 
     def p_assignable_member(self, p: YaccProduction, /) -> None:
         """
         assignable : assignable DOT assignable
         """
+        # todo verify that first assignable is a struct and second assignable is its member
         p[0] = MemberAccess(p[1], p[3])
-
-    def p_literal(self, p: YaccProduction, /) -> None:
-        """
-        literal : ZERO
-                | INT_B
-                | INT_O
-                | INT_D
-                | INT_H
-                | FLOAT
-                | STRING
-        """
-        p[0] = Literal(p[1])
 
     def p_literal_null(self, p: YaccProduction, /) -> None:
         """
         literal : NULL
         """
-        p[0] = Literal(None)
+        p[0] = LiteralNull
 
     def p_literal_true(self, p: YaccProduction, /) -> None:
         """
         literal : TRUE
         """
-        p[0] = Literal(True)
+        p[0] = LiteralTrue
 
     def p_literal_false(self, p: YaccProduction, /) -> None:
         """
         literal : FALSE
         """
-        p[0] = Literal(False)
+        p[0] = LiteralFalse
+
+    def _literal_int(self, p: YaccProduction, base: int, /) -> None:
+        """
+        Makes :class:`Literal` of integer type
+        using the second item inside the given production in the given base
+        and assigns to the first item of the production.
+
+        Emits an error if overflow is detected.
+        """
+        value, loc = self.production_value_loc(p, 1)
+        p[0] = li = Literal.integer(value, base)
+        if li.python_value not in BOUNDS_INT:
+            self.emit_error(f'Literal {value!r} at {loc} is out of int range')
+
+    def p_literal_int_b(self, p: YaccProduction, /) -> None:
+        """
+        literal : INT_B
+        """
+        self._literal_int(p, 2)
+
+    def p_literal_int_o(self, p: YaccProduction, /) -> None:
+        """
+        literal : INT_O
+        """
+        self._literal_int(p, 8)
+
+    def p_literal_int_d(self, p: YaccProduction, /) -> None:
+        """
+        literal : ZERO
+                | INT_D
+        """
+        self._literal_int(p, 10)
+
+    def p_literal_int_h(self, p: YaccProduction, /) -> None:
+        """
+        literal : INT_H
+        """
+        self._literal_int(p, 16)
+
+    def p_literal_fixed(self, p: YaccProduction, /) -> None:
+        """
+        literal : FIXED
+        """
+        value, loc = self.production_value_loc(p, 1)
+        p[0] = li = Literal.fixed(value)
+        if not (FIXED_MIN <= li.python_value <= FIXED_MAX):
+            self.emit_error(f'Literal {value!r} at {loc} is out of fixed range')
+
+    def p_literal_string(self, p: YaccProduction, /) -> None:
+        """
+        literal : STRING
+        """
+        p[0] = Literal.string(p[1])
 
     def p_expression_unary(self, p: YaccProduction, /) -> None:
         """
@@ -589,10 +752,10 @@ class Parser:
         """
         op = p[1]
         ex: Expression = p[2]
-        if isinstance(ex, Literal):
-            ex.value = f'{op}{ex.value}'
+        if isinstance(ex, Literal) and ex.merge_unary(op):
             p[0] = ex
         else:
+            # todo emit error if operation is not supported
             p[0] = UnaryExpression(op, ex)
 
     def p_expression_binary(self, p: YaccProduction, /) -> None:
@@ -616,6 +779,7 @@ class Parser:
                    | expression L_AND expression
                    | expression L_OR expression
         """
+        # todo emit error if operation is not supported
         p[0] = BinaryExpression(p[1], p[2], p[3])
 
     def p_expression_paren(self, p: YaccProduction, /) -> None:
@@ -746,8 +910,8 @@ class Parser:
         """
         parameter : NAME NAME
         """
-        name, loc = self.production_value_loc(p, 2)
-        p[0] = param = Parameter(p[1], name, loc=loc)
+        type_, type_loc = self.get_type_from_production(p, 1, assignable=True)
+        p[0] = param = Parameter(type_, p[2], loc=type_loc)
         self.add_identifiable(param)
 
     def p_native(self, p: YaccProduction, /) -> None:
@@ -757,8 +921,9 @@ class Parser:
         # Clear the local namespace because parameters of this native were added to it.
         self.local_namespace.clear()
 
-        name, loc = self.production_value_loc(p, 3)
-        p[0] = f = Function(p[2], name, p[4], loc=loc, is_native=True)
+        loc = self.token_loc(p.slice[1])
+        type_, type_loc = self.get_type_from_production(p, 2, returnable=True)
+        p[0] = f = Function(type_, p[3], p[4], loc=loc, is_native=True)
         self.add_identifiable(f)
 
     def p_function_header(self, p: YaccProduction, /) -> None:
@@ -768,39 +933,60 @@ class Parser:
         # Clear the local namespace because parameters of this header were added to it.
         self.local_namespace.clear()
 
-        name, loc = self.production_value_loc(p, 2)
-        p[0] = f = Function(p[1], name, p[3], loc=loc)
+        type_, type_loc = self.get_type_from_production(p, 1, returnable=True)
+        p[0] = f = Function(type_, p[2], p[3], loc=type_loc)
         self.add_identifiable(f)
 
     def p_function(self, p: YaccProduction, /) -> None:
         """
         function : NAME NAME final_def_arguments func_scope
         """
-        name, loc = self.production_value_loc(p, 2)
-        p[0] = f = Function(p[1], name, p[3], p[4], loc=loc)
+        type_, type_loc = self.get_type_from_production(p, 1, returnable=True)
+        p[0] = f = Function(type_, p[2], p[3], p[4], loc=type_loc)
         self.add_identifiable(f)
 
     def p_function_call(self, p: YaccProduction, /) -> None:
         """
         function_call : NAME final_call_arguments
         """
-        p[0] = FunctionCall(p[1], p[2])
+        identifier, loc = self.production_value_loc(p, 1)
+        idf = self.get_identifiable(identifier)
+        if isinstance(idf, Function):
+            type_ = idf.return_type
+            # todo verify size and types of the argument list
 
-    def p_struct_member(self, p: YaccProduction, /) -> None:
-        """
-        struct_member : var_simple SEMI
-                      | var_array SEMI
+        elif idf is None:
+            type_ = TypeAny
+            self.emit_error(f'Unknown identifier {identifier!r} at {loc}')
 
+        else:
+            type_ = TypeAny
+            self.emit_error(f'Identifier {identifier!r} at {loc} is not callable')
+
+        p[0] = FunctionCall(p[1], p[2], type=type_)
+
+    def p_struct_member_scalar(self, p: YaccProduction, /) -> None:
         """
-        p[0] = m = StructMember(p[1])
+        struct_member : NAME NAME SEMI
+        """
+        type_, type_loc = self.get_type_from_production(p, 1, declarable=True)
+        p[0] = m = StructMember(type_, [], p[2], loc=type_loc)
+        self.add_identifiable(m)
+
+    def p_struct_member_array(self, p: YaccProduction, /) -> None:
+        """
+        struct_member : NAME indexes NAME SEMI
+        """
+        type_, type_loc = self.get_type_from_production(p, 1, declarable=True)
+        p[0] = m = StructMember(type_, p[2], p[3], loc=type_loc)
         self.add_identifiable(m)
 
     def p_struct(self, p: YaccProduction, /) -> None:
         """
         struct : STRUCT NAME struct_scope SEMI
         """
-        name, loc = self.production_value_loc(p, 2)
-        p[0] = s = Struct(name, p[3], loc=loc)
+        loc = self.token_loc(p.slice[1])
+        p[0] = s = Struct(p[2], p[3], loc=loc)
         self.add_identifiable(s)
 
     # endregion
