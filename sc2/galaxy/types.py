@@ -89,14 +89,14 @@ class Type(metaclass=ABCMeta):
     @abstractmethod
     def is_returnable(self, /) -> bool:
         """
-        Whether this type can be returned from function calls.
+        Whether this type can be used as a return type.
         """
         raise NotImplementedError
 
 
 BUILTIN_TYPES: dict[str, Type] = {}
 """
-A mapping between type literal and :class:`BuiltinType` instances.
+A mapping between type name and :class:`BuiltinType` instances.
 """
 
 
@@ -143,18 +143,43 @@ class UnknownType(Type):
 
 # https://sc2mapster.fandom.com/wiki/Types/Byte
 BOUNDS_BYTE = range(-127, 127 + 1)
+"""
+Range of values of type ``TypeByte``.
+"""
 
 # https://sc2mapster.fandom.com/wiki/Types/Int
 BOUNDS_INT = range(-2_147_483_647, 2_147_483_647 + 1)
+"""
+Range of values of type ``TypeInt``.
+"""
 
 # https://sc2mapster.fandom.com/wiki/Types/Fixed
 FIXED_MAX = (2 ** 31 - 1) / (2 ** 12)
+"""
+Maximum possible value of type ``TypeFixed``.
+"""
+
 FIXED_MIN = -FIXED_MAX
+"""
+Minimum possible value of type ``TypeFixed``.
+"""
 
 TypeAny = BuiltinType('')
+"""
+Special type to denote that actual type is unknown during compile time.
+"""
+
 TypeNull = BuiltinType('null')
-TypeVoid = BuiltinType('void')
+"""
+Special type that is used by literal 'null'.
+"""
+
 TypeStruct = BuiltinType('struct')
+"""
+Special type that is used by struct identifiers.
+"""
+
+TypeVoid = BuiltinType('void')
 
 _types_non_declarable = frozenset({TypeAny, TypeNull, TypeStruct, TypeVoid})
 _types_non_assignable = frozenset({TypeNull, TypeStruct, TypeVoid})
