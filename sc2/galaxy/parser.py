@@ -1,7 +1,7 @@
 __all__ = 'parse_code',
 
-from collections import deque
-from logging import DEBUG, getLogger
+from collections import Counter, deque
+from logging import CRITICAL, DEBUG, ERROR, INFO, WARNING, getLogger
 from os.path import dirname
 
 import ply
@@ -113,6 +113,21 @@ class Parser:
         self.global_namespace: Namespace = {}
         self.local_namespace: Namespace = {}
         self.unknown_types: dict[str, UnknownType] = {}
+        self.log_count = Counter()
+
+    @property
+    def warning_count(self, /) -> int:
+        """
+        Number of emitted warnings.
+        """
+        return self.log_count[WARNING]
+
+    @property
+    def error_count(self, /) -> int:
+        """
+        Number of emitted errors.
+        """
+        return self.log_count[ERROR]
 
     # region Private methods
     def inc_scope_level(self, /) -> None:
@@ -157,10 +172,7 @@ class Parser:
         """
         identifier = node.identifier
         if identifier in BUILTIN_TYPES:
-            self.emit_error(
-                f'Cannot use builtin type {identifier!r} '
-                f'as a name for {node.nt_name} declared at {node.loc}'
-                )
+            self.log_error(f'Builtin type {identifier!r} cannot be used as identifier', node.loc)
 
         scope_level = node.scope_level
         present = self.get_identifiable(identifier)
@@ -178,16 +190,16 @@ class Parser:
             # Re-declaring a variable in the same scope is prohibited,
             # but a global variable can be shadowed by a local one.
             if scope_level == present.scope_level:
-                self.emit_error(
-                    f'Variable {identifier!r} at {present.loc} is re-declared as '
-                    f'{node.nt_name} at {node.loc}'
+                self.log_error(
+                    f'Redeclaration of variable {identifier!r} declared at {present.loc}',
+                    node.loc,
                     )
                 return False
             else:
                 namespace[identifier] = node
-                self.emit_warning(
-                    f'Variable {identifier!r} at {present.loc} is shadowed by '
-                    f'{node.nt_name} at {node.loc}'
+                self.log_warning(
+                    f'Shadows variable {identifier!r} declared at {present.loc}',
+                    node.loc,
                     )
                 return True
 
@@ -197,17 +209,16 @@ class Parser:
                     namespace[identifier] = node
                     return True
                 else:
-                    self.emit_error(
-                        f'Function header {identifier!r} '
-                        f'at {present.loc} is implemented at {node.loc}'
-                        f'with incompatible signature'
+                    self.log_error(
+                        f'Implementation has incompatible signature with '
+                        f'function header {identifier!r} declared at {present.loc}',
+                        node.loc,
                         )
                     return False
 
-        self.emit_error(
-            f'{present.nt_name} {identifier!r} '
-            f'at {present.loc} is re-declared as '
-            f'{node.nt_name} at {node.loc}'
+        self.log_error(
+            f'Redeclaration of {present.nt_name} {identifier!r} declared at {present.loc}',
+            node.loc,
             )
         return False
 
@@ -237,11 +248,11 @@ class Parser:
             return idf
 
         if idf is None:
-            msg = f'Unknown type {name!r} at {loc}'
+            msg = f'Unknown type {name!r}'
         else:
-            msg = f'Identifier {name!r} cannot be used as type at {loc}'
+            msg = f'Identifier {name!r} cannot be used as a type'
 
-        self.emit_error(msg)
+        self.log_error(msg, loc)
         unknown = self.unknown_types.get(name)
         if unknown is None:
             unknown = self.unknown_types[name] = UnknownType(name)
@@ -268,28 +279,54 @@ class Parser:
         name, loc = self.production_value_loc(p, index)
         type_ = self.get_type(name, loc)
         if declarable and not type_.is_declarable:
-            self.emit_error(f'Type {name!r} cannot be used in declarations at {loc}')
+            self.log_error(f'Type {name!r} cannot be used in declarations', loc)
 
         if assignable and not type_.is_assignable:
-            self.emit_error(f'Type {name!r} cannot be used in assignments and parameters at {loc}')
+            self.log_error(f'Type {name!r} cannot be used in assignments and parameters', loc)
 
         if returnable and not type_.is_returnable:
-            self.emit_error(f'Type {name!r} cannot be used as a return type at {loc}')
+            self.log_error(f'Type {name!r} cannot be used as a return type', loc)
 
         return type_, loc
 
-    def emit_warning(self, msg: str, /) -> None:
+    def log(self, level: int, loc: Loc, msg: str, /) -> None:
         """
-        Logs a warning.
+        Logs a message at the given level attaching the given location.
         """
-        logger.warning(msg)
+        if logger.isEnabledFor(level):
+            msg = f'{loc}\t{msg}'
+            logger._log(level, msg, (), extra={'loc': loc})
+            self.log_count[level] += 1
 
-    def emit_error(self, msg: str, /) -> None:
+    def log_debug(self, msg: str, loc: Loc, /) -> None:
         """
-        Logs an error.
+        Logs a message at debug level attaching the given location.
         """
-        # A flag can be added to stop parsing as soon as an error is occurred.
-        logger.error(msg)
+        self.log(DEBUG, loc, msg)
+
+    def log_info(self, msg: str, loc: Loc, /) -> None:
+        """
+        Logs a message at info level attaching the given location.
+        """
+        self.log(INFO, loc, msg)
+
+    def log_warning(self, msg: str, loc: Loc, /) -> None:
+        """
+        Logs a message at warning level attaching the given location.
+        """
+        self.log(WARNING, loc, msg)
+
+    def log_error(self, msg: str, loc: Loc, /) -> None:
+        """
+        Logs a message at error level attaching the given location.
+        """
+        self.log(ERROR, loc, msg)
+
+    def log_critical(self, msg: str, loc: Loc, /) -> None:
+        """
+        Logs a message at critical level attaching the given location.
+        """
+        self.log(CRITICAL, loc, msg)
 
     def make_loc(self, lineno: int, lexpos: int, /) -> Loc:
         """
@@ -312,15 +349,19 @@ class Parser:
         return token.value, self.token_loc(token)
 
     def t_error(self, t: LexToken, /) -> None:
-        logger.critical(f'Invalid token {t.value!r} at {self.token_loc(t)}')
+        self.log_critical(f'Invalid token {t.value!r}', self.token_loc(t))
         self._lexer.skip(len(t.value))
 
     def p_error(self, t: LexToken | None, /) -> None:
         if t is None:
-            logger.info(f'EOF is reached')
+            self.log_critical(
+                f'EOF is reached',
+                self.make_loc(self._lexer.lineno, self._lexer.lexlen),
+                )
             return
 
-        logger.critical(f'Unexpected {t.value!r} (token {t.type!r}) at {self.token_loc(t)}')
+        loc = self.token_loc(t)
+        self.log_critical(f'Unexpected {t.value!r} (token {t.type!r})', loc)
         if logger.isEnabledFor(DEBUG):
             last_states = self._parser.statestack[-3:]
             last_symbols = ', '.join(
@@ -329,8 +370,12 @@ class Parser:
                 )
             n = len(last_states)
             noun = 'state is' if n == 1 else f'{n} states are'
-            logger.debug(f'Last {noun} {last_states} with symbols [{last_symbols}] as results')
+            self.log_debug(
+                f'Last {noun} {last_states} with symbols [{last_symbols}] as results',
+                loc,
+                )
 
+        # todo stop parsing immediately
         self._parser.errok()
 
     # endregion
@@ -625,16 +670,17 @@ class Parser:
         if idf is None:
             type_ = TypeAny
             is_const = False
-            self.emit_error(f'Unknown identifier {identifier!r} at {loc}')
+            self.log_error(f'Unknown identifier {identifier!r}', loc)
 
         else:
             type_ = idf.identifier_type
             is_const = idf.is_const
             dimensions = len(indexes)
             if idf.dimensions != dimensions:
-                self.emit_error(
-                    f'Array {identifier!r} at {loc} '
-                    f'must specify {idf.dimensions} dimensions, got {dimensions}'
+                self.log_error(
+                    f'Identifier {identifier!r} must specify '
+                    f'{idf.dimensions} dimensions, got {dimensions}',
+                    loc,
                     )
 
         p[0] = Identifier(identifier, indexes, type=type_, is_const=is_const)
@@ -675,7 +721,7 @@ class Parser:
         value, loc = self.production_value_loc(p, 1)
         p[0] = li = Literal.integer(value, base)
         if li.python_value not in BOUNDS_INT:
-            self.emit_error(f'Literal {value!r} at {loc} is out of int range')
+            self.log_error(f'Literal {value!r} is out of int range', loc)
 
     def p_literal_int_b(self, p: YaccProduction, /) -> None:
         """
@@ -709,7 +755,7 @@ class Parser:
         value, loc = self.production_value_loc(p, 1)
         p[0] = li = Literal.fixed(value)
         if not (FIXED_MIN <= li.python_value <= FIXED_MAX):
-            self.emit_error(f'Literal {value!r} at {loc} is out of fixed range')
+            self.log_error(f'Literal {value!r} is out of fixed range', loc)
 
     def p_literal_string(self, p: YaccProduction, /) -> None:
         """
@@ -932,7 +978,7 @@ class Parser:
         idf = self.get_identifiable(identifier)
         if idf is None:
             type_ = TypeAny
-            self.emit_error(f'Unknown identifier {identifier!r} at {loc}')
+            self.log_error(f'Unknown identifier {identifier!r}', loc)
 
         elif isinstance(idf, Function):
             type_ = idf.identifier_type
@@ -941,7 +987,7 @@ class Parser:
 
         else:
             type_ = TypeAny
-            self.emit_error(f'Identifier {identifier!r} at {loc} is not callable')
+            self.log_error(f'Identifier {identifier!r} is not callable', loc)
 
         p[0] = FunctionCall(p[1], p[2], type=type_)
 
