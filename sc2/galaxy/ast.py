@@ -100,6 +100,16 @@ class Identifiable(Node, metaclass=ABCMeta):
         raise NotImplementedError
 
     @property
+    def identifier_type(self, /) -> Type:
+        """
+        Type of identifier of this identifiable when the identifier is used in expressions.
+        """
+        if isinstance(self.type, UnknownType):
+            return TypeAny
+
+        return self.type
+
+    @property
     @abstractmethod
     def dimensions(self, /) -> int:
         """
