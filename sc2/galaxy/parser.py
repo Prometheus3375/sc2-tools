@@ -254,6 +254,28 @@ class Parser:
         token: LexToken = p.slice[index]
         return token.value, self.token_loc(token)
 
+    def t_error(self, t: LexToken, /) -> None:
+        logger.error(f'Invalid token {t.value!r} at {self.token_loc(t)}')
+        self._lexer.skip(len(t.value))
+
+    def p_error(self, t: LexToken | None, /) -> None:
+        if t is None:
+            logger.info(f'EOF is reached')
+            return
+
+        logger.error(f'Unexpected {t.value!r} (token {t.type!r}) at {self.token_loc(t)}')
+        if logger.isEnabledFor(DEBUG):
+            last_states = self._parser.statestack[-3:]
+            last_symbols = ', '.join(
+                repr(s.type if isinstance(s, YaccSymbol) else s)
+                for s in self._parser.symstack[-3:]
+                )
+            n = len(last_states)
+            noun = 'state is' if n == 1 else f'{n} states are'
+            logger.debug(f'Last {noun} {last_states} with symbols [{last_symbols}] as results')
+
+        self._parser.errok()
+
     # endregion
 
     # region Lexer tokens
@@ -371,31 +393,9 @@ class Parser:
 
     # endregion
 
-    def t_error(self, t: LexToken, /) -> None:
-        logger.error(f'Invalid token {t.value!r} at {self.token_loc(t)}')
-        self._lexer.skip(len(t.value))
-
-    def p_error(self, t: LexToken | None, /) -> None:
-        if t is None:
-            logger.info(f'EOF is reached')
-            return
-
-        logger.error(f'Unexpected {t.value!r} (token {t.type!r}) at {self.token_loc(t)}')
-        if logger.isEnabledFor(DEBUG):
-            last_states = self._parser.statestack[-3:]
-            last_symbols = ', '.join(
-                repr(s.type if isinstance(s, YaccSymbol) else s)
-                for s in self._parser.symstack[-3:]
-                )
-            n = len(last_states)
-            noun = 'state is' if n == 1 else f'{n} states are'
-            logger.debug(f'Last {noun} {last_states} with symbols [{last_symbols}] as results')
-
-        self._parser.errok()
-
+    # region Parsing rules
     start = 'global_statements'
 
-    # region Parsing rules
     def p_empty(self, p: YaccProduction, /) -> None:
         """
         empty :
