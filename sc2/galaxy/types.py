@@ -43,6 +43,10 @@ __all__ = (
     'TypeWave',
     'TypeWaveInfo',
     'TypeWaveTarget',
+    'BOUNDS_BYTE',
+    'BOUNDS_INT',
+    'FIXED_MIN',
+    'FIXED_MAX',
     'TypesNumeric',
     )
 
@@ -134,6 +138,16 @@ class UnknownType(Type):
     is_assignable: ClassVar[bool] = True
     is_returnable: ClassVar[bool] = True
 
+
+# https://sc2mapster.fandom.com/wiki/Types/Byte
+BOUNDS_BYTE = range(-127, 127 + 1)
+
+# https://sc2mapster.fandom.com/wiki/Types/Int
+BOUNDS_INT = range(-2_147_483_647, 2_147_483_647 + 1)
+
+# https://sc2mapster.fandom.com/wiki/Types/Fixed
+FIXED_MAX = (2 ** 31 - 1) / (2 ** 12)
+FIXED_MIN = -FIXED_MAX
 
 TypeAny = BuiltinType('')
 TypeNull = BuiltinType('null')
