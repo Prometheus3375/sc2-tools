@@ -58,7 +58,9 @@ from collections import deque
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from inspect import signature
-from typing import Any, ClassVar, NamedTuple, Self, TypeAliasType, TypeIs, Union
+from typing import Any, ClassVar, NamedTuple, Self, TypeAliasType, TypeIs, Union, final
+
+from .types import Type
 
 
 class Loc(NamedTuple):
@@ -85,6 +87,40 @@ class Node:
         """
         return self.__class__.__name__
 
+
+class Identifiable(Node, metaclass=ABCMeta):
+    """
+    Base class for node with an identifier, scope level and location.
+    """
+    __slots__ = ()
+
+    @property
+    @abstractmethod
+    def identifier(self, /) -> str:
+        """
+        Identifier of this node.
+        """
+        raise NotImplementedError
+
+    @property
+    @abstractmethod
+    def scope_level(self, /) -> str:
+        """
+        Scope level of this node.
+        """
+        raise NotImplementedError
+
+    @property
+    @abstractmethod
+    def loc(self, /) -> str:
+        """
+        Location of this node.
+        """
+        raise NotImplementedError
+
+
+type NamespaceI[I: Identifiable] = dict[str, I]
+type Namespace = NamespaceI[Identifiable]
 
 GLOBAL_NAMESPACE_SL = 0
 """
@@ -123,7 +159,7 @@ class Include(Node):
 
 
 @dataclass(slots=True)
-class Variable(Node):
+class Variable(Identifiable):
     """
     A variable declaration with a semicolon.
     """
@@ -333,9 +369,6 @@ class TerminatedEvaluation(Statement):
     value: Evaluation
 
 
-type Identifiable = Variable | Parameter | Function | StructMember | Struct
-type NamespaceI[I: Identifiable] = dict[str, I]
-type Namespace = NamespaceI[Identifiable]
 type AnyScope = Scope | ScopeWithNamespace
 
 
@@ -416,24 +449,24 @@ class Return(Statement):
 
 
 @dataclass(slots=True)
-class Parameter(Node):
+class Parameter(Identifiable):
     """
     A parameter of a function.
     """
     type_name: str
-    identifier: str
+    identifier: str = field()
     loc: Loc = field(repr=False, hash=False, compare=False, kw_only=True)
 
     scope_level: ClassVar[int] = LOCAL_NAMESPACE_SL
 
 
 @dataclass(slots=True)
-class Function(Node):
+class Function(Identifiable):
     """
     A function declaration.
     """
     return_type: str
-    identifier: str
+    identifier: str = field()
     parameters: list[Parameter]
     scope: ScopeWithNamespace[Variable | Statement, Parameter | Variable] | None = None
 
@@ -485,7 +518,7 @@ class FunctionCall(Node):
 
 
 @dataclass(slots=True)
-class StructMember(Node):
+class StructMember(Identifiable):
     """
     A member of a struct.
     """
@@ -509,11 +542,11 @@ class StructMember(Node):
 
 
 @dataclass(slots=True)
-class Struct(Node):
+class Struct(Identifiable, Type):
     """
     A struct declaration.
     """
-    identifier: str
+    identifier: str = field()
     scope: ScopeWithNamespace[StructMember, StructMember]
 
     loc: Loc = field(repr=False, hash=False, compare=False, kw_only=True)
@@ -526,6 +559,15 @@ class Struct(Node):
         Members of this struct.
         """
         return self.scope.namespace
+
+    # Type attributes
+    is_declarable: ClassVar[bool] = True
+    is_assignable: ClassVar[bool] = False
+    is_returnable: ClassVar[bool] = False
+
+    @property
+    def type_name(self, /) -> str:
+        return self.identifier
 
 
 def _unwrap_named_union(t: TypeAliasType, /) -> Iterator[type]:
@@ -816,7 +858,8 @@ def _make_type2format(cls, /) -> dict[type[Node], Callable[[AbstractFormatter, N
 # Clear duplicated dataclasses.
 gc.collect()
 _node_subclasses: set[type] = set(Node.__subclasses__())
-# No need to define a method for a statement.
+# No need to define methods for abstract classes.
+_node_subclasses.discard(Identifiable)
 _node_subclasses.discard(Statement)
 _types_in_abstract_methods = _make_type2format(AbstractFormatter).keys()
 assert _types_in_abstract_methods >= _node_subclasses, \
