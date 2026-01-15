@@ -3,13 +3,36 @@ __all__ = 'parse_code',
 from collections import Counter, deque
 from logging import CRITICAL, DEBUG, ERROR, INFO, WARNING, getLogger
 from os.path import dirname
+from typing import Any, TYPE_CHECKING
 
 import ply
-from ply.lex import LexToken, lex
+from ply.lex import LexToken, Lexer, lex
 from ply.yacc import YaccProduction, YaccSymbol, yacc
 
 from .ast import *
 from .types import BOUNDS_INT, BUILTIN_TYPES, FIXED_MAX, FIXED_MIN, Type, TypeAny, UnknownType
+
+if TYPE_CHECKING:
+    from dataclasses import dataclass
+
+
+    @dataclass
+    class LexToken(LexToken):
+        type: str
+        value: str
+        lineno: int
+        lexpos: int
+        lexer: Lexer
+
+
+    @dataclass
+    class YaccSymbol(YaccSymbol):
+        type: str
+        value: Any
+        lineno: int
+        endlineno: int
+        lexpos: int
+        endlexpos: int
 
 logger = getLogger(__name__)
 lex_logger = getLogger(ply.lex.__name__)
