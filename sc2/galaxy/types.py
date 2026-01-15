@@ -104,7 +104,7 @@ class Type(metaclass=ABCMeta):
 
 BUILTIN_TYPES: dict[str, Type] = {}
 """
-A mapping between type name and :class:`BuiltinType` instances.
+A mapping between type names and :class:`BuiltinType` instances.
 """
 
 
@@ -134,6 +134,9 @@ class BuiltinType(Type):
         existing = BUILTIN_TYPES.setdefault(self.type_name, self)
         if existing is not self:
             raise ValueError(f'{self.__class__.__name__}({type_name!r}) is already defined')
+
+    def __repr__(self, /) -> str:
+        return f'{BuiltinType.__name__}({self.type_name!r})'
 
 
 @final
