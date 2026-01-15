@@ -86,11 +86,13 @@ class Node:
         return self.__class__.__name__
 
 
-@dataclass(slots=True)
+@dataclass
 class Identifiable(Node, metaclass=ABCMeta):
     """
     Base class for nodes with identifier and other properties.
     """
+    __slots__ = ()
+
     @property
     @abstractmethod
     def type(self, /) -> Type:
