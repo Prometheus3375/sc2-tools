@@ -61,6 +61,10 @@ from typing import Any, ClassVar, NamedTuple, Self, TypeAliasType, TypeIs, Union
 from .types import *
 
 
+# todo freeze all dataclasses once the issue is fixed.
+#  https://github.com/python/cpython/issues/135228#issuecomment-3755979059
+
+
 class Loc(NamedTuple):
     """
     Location in a text file.
@@ -679,6 +683,9 @@ class Struct(Identifiable, Type):
         Members of this struct.
         """
         return self.scope.namespace
+
+    def __hash__(self, /) -> int:
+        return hash(self.identifier)
 
 
 def _unwrap_named_union(t: TypeAliasType, /) -> Iterator[type]:
