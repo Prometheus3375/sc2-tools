@@ -1,6 +1,7 @@
 __all__ = 'parse_code',
 
 from collections import Counter, deque
+from collections.abc import Iterator
 from logging import CRITICAL, DEBUG, ERROR, INFO, WARNING, getLogger
 from os.path import dirname
 from typing import Any, TYPE_CHECKING
@@ -74,6 +75,17 @@ class Parser:
     """
     Stateful code parser for Galaxy script.
     """
+    __slots__ = (
+        '__dict__',
+        '_lexer',
+        '_parser',
+        'log_count',
+        'scope_level',
+        'global_namespace',
+        'local_namespace',
+        'unknown_types',
+        )
+
     def parse(
             self,
             text: str,
@@ -106,6 +118,7 @@ class Parser:
         for k, v in self.simple_tokens.items():
             setattr(self, f't_{k}', v)
 
+        self.log_count = Counter()
         self._lexer = lex(
             module=self,
             debug=debug_lex,
@@ -136,7 +149,14 @@ class Parser:
         self.global_namespace: Namespace = {}
         self.local_namespace: Namespace = {}
         self.unknown_types: dict[str, UnknownType] = {}
-        self.log_count = Counter()
+
+    # Required for proper lexer and yacc creation.
+    def __dir__(self, /) -> Iterator[str]:
+        for attr in super().__dir__():
+            if attr in self.__slots__ and not hasattr(self, attr):
+                continue
+
+            yield attr
 
     # region Logging
     @property
