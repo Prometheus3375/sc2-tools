@@ -93,6 +93,14 @@ class Type(metaclass=ABCMeta):
         """
         raise NotImplementedError
 
+    def __init_subclass__(cls, /) -> None:
+        hash_func = getattr(cls, '__hash__')
+        if hash_func is None:
+            raise TypeError(f'subclasses of {Type} must be hashable')
+
+        if not callable(hash_func):
+            raise TypeError(f'dunder method __hash__ of {cls} is not callable')
+
 
 BUILTIN_TYPES: dict[str, Type] = {}
 """
