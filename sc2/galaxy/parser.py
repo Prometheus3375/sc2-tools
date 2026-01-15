@@ -329,7 +329,7 @@ class Parser:
             return type_
 
         idf = self.get_identifiable(name)
-        if isinstance(idf, Struct):
+        if isinstance(idf, Type):
             return idf
 
         if idf is None:
@@ -701,7 +701,7 @@ class Parser:
         assignment : assignable ASSIGN_SIMPLE expression
                    | assignable ASSIGN_OP expression
         """
-        # todo check that assignable is not const, has assignable type
+        # todo check that assignable is not const, is not array, has assignable type
         #  and expression has a compatible type
         p[0] = Assignment(p[1], p[2], p[3])
 
