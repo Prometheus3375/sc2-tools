@@ -721,11 +721,13 @@ class Parser:
         else:
             type_ = idf.identifier_type
             is_const = idf.is_const
-            dimensions = len(indexes)
-            if idf.dimensions != dimensions:
+            specified_dimensions = len(indexes)
+            required_dimensions = idf.dimensions
+            if specified_dimensions != required_dimensions:
+                noun = 'dimension' if required_dimensions == 1 else 'dimensions'
                 self.log_error(
                     f'Identifier {identifier!r} must specify '
-                    f'{idf.dimensions} dimensions, got {dimensions}',
+                    f'{required_dimensions} {noun}, got {specified_dimensions}',
                     loc,
                     )
 
