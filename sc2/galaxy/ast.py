@@ -461,6 +461,24 @@ class TerminatedEvaluation(Statement):
     value: Evaluation
 
 
+@final
+@dataclass(slots=True)
+class BreakContinue(Statement):
+    """
+    Break and continue statements.
+    """
+    keyword: str
+
+
+@final
+@dataclass(slots=True)
+class Return(Statement):
+    """
+    Return statement.
+    """
+    value: Expression | None = None
+
+
 type AnyScope = Scope | ScopeWithNamespace
 
 
@@ -528,24 +546,6 @@ class For(Statement):
     condition: Evaluation
     iter_clause: Evaluation
     statement: Statement
-
-
-@final
-@dataclass(slots=True)
-class BreakContinue(Statement):
-    """
-    Break and continue statements.
-    """
-    keyword: str
-
-
-@final
-@dataclass(slots=True)
-class Return(Statement):
-    """
-    Return statement.
-    """
-    value: Expression | None = None
 
 
 @final

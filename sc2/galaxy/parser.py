@@ -138,6 +138,7 @@ class Parser:
         self.unknown_types: dict[str, UnknownType] = {}
         self.log_count = Counter()
 
+    # region Logging
     @property
     def warning_count(self, /) -> int:
         """
@@ -151,6 +152,47 @@ class Parser:
         Number of emitted errors.
         """
         return self.log_count[ERROR]
+
+    def log(self, level: int, loc: Loc, msg: str, /) -> None:
+        """
+        Logs a message at the given level attaching the given location.
+        """
+        if logger.isEnabledFor(level):
+            msg = f'{loc}\t{msg}'
+            logger._log(level, msg, (), extra={'loc': loc})
+            self.log_count[level] += 1
+
+    def log_debug(self, msg: str, loc: Loc, /) -> None:
+        """
+        Logs a message at debug level attaching the given location.
+        """
+        self.log(DEBUG, loc, msg)
+
+    def log_info(self, msg: str, loc: Loc, /) -> None:
+        """
+        Logs a message at info level attaching the given location.
+        """
+        self.log(INFO, loc, msg)
+
+    def log_warning(self, msg: str, loc: Loc, /) -> None:
+        """
+        Logs a message at warning level attaching the given location.
+        """
+        self.log(WARNING, loc, msg)
+
+    def log_error(self, msg: str, loc: Loc, /) -> None:
+        """
+        Logs a message at error level attaching the given location.
+        """
+        self.log(ERROR, loc, msg)
+
+    def log_critical(self, msg: str, loc: Loc, /) -> None:
+        """
+        Logs a message at critical level attaching the given location.
+        """
+        self.log(CRITICAL, loc, msg)
+
+    # endregion
 
     # region Private methods
     def inc_scope_level(self, /) -> None:
@@ -311,45 +353,6 @@ class Parser:
             self.log_error(f'Type {name!r} cannot be used as a return type', loc)
 
         return type_, loc
-
-    def log(self, level: int, loc: Loc, msg: str, /) -> None:
-        """
-        Logs a message at the given level attaching the given location.
-        """
-        if logger.isEnabledFor(level):
-            msg = f'{loc}\t{msg}'
-            logger._log(level, msg, (), extra={'loc': loc})
-            self.log_count[level] += 1
-
-    def log_debug(self, msg: str, loc: Loc, /) -> None:
-        """
-        Logs a message at debug level attaching the given location.
-        """
-        self.log(DEBUG, loc, msg)
-
-    def log_info(self, msg: str, loc: Loc, /) -> None:
-        """
-        Logs a message at info level attaching the given location.
-        """
-        self.log(INFO, loc, msg)
-
-    def log_warning(self, msg: str, loc: Loc, /) -> None:
-        """
-        Logs a message at warning level attaching the given location.
-        """
-        self.log(WARNING, loc, msg)
-
-    def log_error(self, msg: str, loc: Loc, /) -> None:
-        """
-        Logs a message at error level attaching the given location.
-        """
-        self.log(ERROR, loc, msg)
-
-    def log_critical(self, msg: str, loc: Loc, /) -> None:
-        """
-        Logs a message at critical level attaching the given location.
-        """
-        self.log(CRITICAL, loc, msg)
 
     def make_loc(self, lineno: int, lexpos: int, /) -> Loc:
         """
@@ -602,6 +605,13 @@ class Parser:
         """
         p[0] = Include(p[2])
 
+    def p_index(self, p: YaccProduction, /) -> None:
+        """
+        index : LB expression RB
+        """
+        # todo expression type must be int and const
+        p[0] = Index(p[2])
+
     def p_variable_scalar(self, p: YaccProduction, /) -> None:
         """
         variable : NAME NAME SEMI
@@ -665,13 +675,6 @@ class Parser:
             loc=loc,
             )
         self.add_identifiable(v)
-
-    def p_index(self, p: YaccProduction, /) -> None:
-        """
-        index : LB expression RB
-        """
-        # todo expression type must be int and const
-        p[0] = Index(p[2])
 
     def p_assignment(self, p: YaccProduction, /) -> None:
         """
