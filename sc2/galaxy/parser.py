@@ -620,6 +620,12 @@ class Parser:
         """
         p[0] = p[1]
 
+    def p_global_empty(self, p: YaccProduction, /) -> None:
+        """
+        global_statement : empty SEMI
+        """
+        p[0] = GlobalEmpty
+
     def p_include(self, p: YaccProduction, /) -> None:
         """
         include : INCLUDE STRING

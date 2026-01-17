@@ -5,6 +5,8 @@ __all__ = (
     'LOCAL_NAMESPACE_SL',
     'GlobalStatement',
     'GlobalStatements',
+    'GlobalEmpty',
+    'GlobalEmptyType',
     'Include',
     'Variable',
     'Index',
@@ -188,7 +190,7 @@ Scope level of the local namespace.
 
 type NamespaceI[I: Identifiable] = dict[str, I]
 type Namespace = NamespaceI[Identifiable]
-type GlobalStatement = Include | Variable | Function | Struct
+type GlobalStatement = GlobalEmptyType | Include | Variable | Function | Struct
 type GlobalStatements = list[GlobalStatement]
 
 
@@ -204,6 +206,23 @@ def is_global_statements(a: Any, /) -> TypeIs[GlobalStatements]:
     Whether the given object is of type ``GlobalStatements``.
     """
     return isinstance(a, list) and all(map(is_global_statement, a))
+
+
+@final
+class GlobalEmptyType(Node):
+    """
+    An empty statement in the global scope.
+    """
+    __slots__ = ()
+
+    def __init__(self, /) -> None:
+        raise TypeError(f'cannot instantiate type {GlobalEmptyType.__name__!r}')
+
+    def __repr__(self, /) -> str:
+        return 'GlobalEmpty'
+
+
+GlobalEmpty = object.__new__(GlobalEmptyType)
 
 
 @final
@@ -742,6 +761,13 @@ class AbstractFormatter(metaclass=ABCMeta):
     def format_global_statements(self, n: GlobalStatements, /) -> str:
         """
         Formats a list of global statements.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_global_empty(self, n: GlobalEmptyType, /) -> str:
+        """
+        Formats an empty statement in the global scope.
         """
         raise NotImplementedError
 
