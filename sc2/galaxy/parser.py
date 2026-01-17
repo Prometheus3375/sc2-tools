@@ -613,6 +613,7 @@ class Parser:
                    | function_call
         statement : scope
                   | if
+                  | if_else
                   | while
                   | do_while
                   | for
@@ -926,29 +927,36 @@ class Parser:
 
     def p_if(self, p: YaccProduction, /) -> None:
         """
-        if : IF LP expression RP statement
+        if : IF LP expression RP scope
         """
         p[0] = If(p[3], p[5], scope_level=self.scope_level)
 
     def p_if_else(self, p: YaccProduction, /) -> None:
         """
-        if : IF LP expression RP statement ELSE statement
+        if_else : IF LP expression RP scope ELSE scope
         """
-        st: Statement = p[7]
-        if isinstance(st, IfElse):
-            st.else_if_statements.appendleft(
-                If(st.condition, st.then_statement, scope_level=self.scope_level),
-                )
-            st.condition = p[3]
-            st.then_statement = p[5]
-            # Scope level of st is unchanged.
-            p[0] = st
-        elif isinstance(st, If):
-            else_ifs = deque()
-            else_ifs.append(st)
-            p[0] = IfElse(p[3], p[5], else_ifs, None, scope_level=self.scope_level)
-        else:
-            p[0] = IfElse(p[3], p[5], deque(), st, scope_level=self.scope_level)
+        p[0] = IfElse(p[3], p[5], deque(), p[7], scope_level=self.scope_level)
+
+    def p_if_else_if(self, p: YaccProduction, /) -> None:
+        """
+        if_else : IF LP expression RP scope ELSE if
+        """
+        else_ifs = deque()
+        else_ifs.append(p[7])
+        p[0] = IfElse(p[3], p[5], else_ifs, None, scope_level=self.scope_level)
+
+    def p_if_else_if_else(self, p: YaccProduction, /) -> None:
+        """
+        if_else : IF LP expression RP scope ELSE if_else
+        """
+        st: IfElse = p[7]
+        st.else_if_statements.appendleft(
+            If(st.condition, st.then_statement, scope_level=self.scope_level),
+            )
+        st.condition = p[3]
+        st.then_statement = p[5]
+        # Scope level of st is unchanged.
+        p[0] = st
 
     def p_while(self, p: YaccProduction, /) -> None:
         """
