@@ -440,7 +440,7 @@ class EmptyType(Node):
 
 
 Empty = object.__new__(EmptyType)
-type Evaluation = EmptyType | Assignment | Expression
+type Evaluation = EmptyType | Assignment | FunctionCall
 
 
 def is_evaluation(a: Any, /) -> TypeIs[Evaluation]:
@@ -516,7 +516,7 @@ class If(Statement):
     If statement.
     """
     condition: Expression
-    then_statement: Statement
+    then_statement: Scope
 
 
 @final
@@ -526,9 +526,9 @@ class IfElse(Statement):
     If statement with else-if and else clauses.
     """
     condition: Expression
-    then_statement: Statement
+    then_statement: Scope
     else_if_statements: deque[If]
-    else_statement: Statement | None
+    else_statement: Scope | None
 
 
 @final
@@ -538,7 +538,7 @@ class While(Statement):
     While and do-while statements.
     """
     condition: Expression
-    statement: Statement
+    statement: Scope
     at_least_once: bool = False
 
 
@@ -549,9 +549,9 @@ class For(Statement):
     For statement.
     """
     init_clause: Evaluation
-    condition: Evaluation
+    condition: Expression | EmptyType
     iter_clause: Evaluation
-    statement: Statement
+    statement: Scope
 
 
 @final
