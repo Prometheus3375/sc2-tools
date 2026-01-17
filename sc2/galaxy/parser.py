@@ -610,7 +610,7 @@ class Parser:
                    | function_call
         evaluation : empty
                    | assignment
-                   | expression
+                   | function_call
         statement : scope
                   | if
                   | while
