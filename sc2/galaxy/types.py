@@ -102,7 +102,56 @@ class Type(metaclass=ABCMeta):
             raise TypeError(f'dunder method __hash__ of {cls} is not callable')
 
 
-BUILTIN_TYPES: dict[str, Type] = {}
+@final
+@dataclass(frozen=True, slots=True)
+class UnknownType(Type):
+    """
+    Any undefined type.
+    """
+    type_name: str = field()
+
+    is_declarable: ClassVar[bool] = True
+    is_assignable: ClassVar[bool] = True
+    is_returnable: ClassVar[bool] = True
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class SpecialType(Type):
+    """
+    Special types.
+    """
+    type_name: str = field()
+
+    is_declarable: ClassVar[bool] = False
+
+    @property
+    def is_assignable(self, /) -> bool:
+        return self is TypeAny
+
+    @property
+    def is_returnable(self, /) -> bool:
+        return self is TypeAny or self is TypeVoid
+
+
+TypeAny = SpecialType('any')
+"""
+Special type to denote that actual type is unknown during compile time.
+"""
+
+TypeNull = SpecialType('null')
+"""
+Special type that is used by literal 'null'.
+"""
+
+TypeStruct = SpecialType('struct')
+"""
+Special type that is used by struct identifiers.
+"""
+
+TypeVoid = SpecialType('void')
+
+BUILTIN_TYPES: dict[str, Type] = {TypeVoid.type_name: TypeVoid}
 """
 A mapping between type names and :class:`BuiltinType` instances.
 """
@@ -116,17 +165,9 @@ class BuiltinType(Type):
     """
     type_name: str = field()
 
-    @property
-    def is_declarable(self, /) -> bool:
-        return self not in _types_non_declarable
-
-    @property
-    def is_assignable(self, /) -> bool:
-        return self not in _types_non_assignable
-
-    @property
-    def is_returnable(self, /) -> bool:
-        return self not in _types_non_returnable
+    is_declarable: ClassVar[bool] = True
+    is_assignable: ClassVar[bool] = True
+    is_returnable: ClassVar[bool] = True
 
     def __init__(self, type_name: str, /) -> None:
         object.__setattr__(self, 'type_name', type_name)
@@ -137,19 +178,6 @@ class BuiltinType(Type):
 
     def __repr__(self, /) -> str:
         return f'{BuiltinType.__name__}({self.type_name!r})'
-
-
-@final
-@dataclass(frozen=True, slots=True)
-class UnknownType(Type):
-    """
-    Any undefined type.
-    """
-    type_name: str = field()
-
-    is_declarable: ClassVar[bool] = True
-    is_assignable: ClassVar[bool] = True
-    is_returnable: ClassVar[bool] = True
 
 
 # https://sc2mapster.fandom.com/wiki/Types/Byte
@@ -175,26 +203,8 @@ FIXED_MIN = -FIXED_MAX
 Minimum possible value of type ``TypeFixed``.
 """
 
-TypeAny = BuiltinType('')
-"""
-Special type to denote that actual type is unknown during compile time.
-"""
-
-TypeNull = BuiltinType('null')
-"""
-Special type that is used by literal 'null'.
-"""
-
-TypeStruct = BuiltinType('struct')
-"""
-Special type that is used by struct identifiers.
-"""
-
-TypeVoid = BuiltinType('void')
-
-_types_non_declarable = frozenset({TypeAny, TypeNull, TypeStruct, TypeVoid})
-_types_non_assignable = frozenset({TypeNull, TypeStruct, TypeVoid})
-_types_non_returnable = frozenset({TypeNull, TypeStruct})
+# todo add sizes of every variable in bits to check local size limit
+#  the limit is 32767 bytes (almost 32 kilobytes)
 
 TypeBool = BuiltinType('bool')
 TypeByte = BuiltinType('byte')
@@ -240,9 +250,9 @@ TypeWaveTarget = BuiltinType('wavetarget')
 
 # noinspection PyUnusedLocal
 def __init__(self, type_name: str, /) -> None:
-    raise TypeError(f'cannot instantiate type {BuiltinType.__name__!r}')
+    raise TypeError(f'cannot instantiate type {self.__class__.__name__!r}')
 
 
-__init__.__qualname__ = BuiltinType.__init__.__qualname__
+SpecialType.__init__ = __init__
 BuiltinType.__init__ = __init__
 del __init__
