@@ -952,13 +952,13 @@ class Parser:
 
     def p_while(self, p: YaccProduction, /) -> None:
         """
-        while : WHILE LP expression RP statement
+        while : WHILE LP expression RP scope
         """
         p[0] = While(p[3], p[5], scope_level=self.scope_level)
 
     def p_do_while(self, p: YaccProduction, /) -> None:
         """
-        do_while : DO statement WHILE LP expression RP SEMI
+        do_while : DO scope WHILE LP expression RP SEMI
         """
         p[0] = While(
             statement=p[2],
