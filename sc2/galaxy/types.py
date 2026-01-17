@@ -48,6 +48,7 @@ __all__ = (
     'FIXED_MIN',
     'FIXED_MAX',
     'TypesNumeric',
+    'TypesNotNullable',
     )
 
 from abc import ABCMeta, abstractmethod
@@ -87,6 +88,14 @@ class Type(metaclass=ABCMeta):
 
     @property
     @abstractmethod
+    def is_nullable(self, /) -> bool:
+        """
+        Whether literal ``null`` can be assigned to variables of this type.
+        """
+        raise NotImplementedError
+
+    @property
+    @abstractmethod
     def is_returnable(self, /) -> bool:
         """
         Whether this type can be used as a return type.
@@ -112,6 +121,7 @@ class UnknownType(Type):
 
     is_declarable: ClassVar[bool] = True
     is_assignable: ClassVar[bool] = True
+    is_nullable: ClassVar[bool] = True
     is_returnable: ClassVar[bool] = True
 
 
@@ -128,6 +138,8 @@ class SpecialType(Type):
     @property
     def is_assignable(self, /) -> bool:
         return self is TypeAny
+
+    is_nullable: ClassVar[bool] = True
 
     @property
     def is_returnable(self, /) -> bool:
@@ -167,6 +179,11 @@ class BuiltinType(Type):
 
     is_declarable: ClassVar[bool] = True
     is_assignable: ClassVar[bool] = True
+
+    @property
+    def is_nullable(self, /) -> bool:
+        return self not in TypesNotNullable
+
     is_returnable: ClassVar[bool] = True
 
     def __init__(self, type_name: str, /) -> None:
@@ -174,7 +191,7 @@ class BuiltinType(Type):
 
         existing = BUILTIN_TYPES.setdefault(self.type_name, self)
         if existing is not self:
-            raise ValueError(f'{self.__class__.__name__}({type_name!r}) is already defined')
+            raise ValueError(f'{BuiltinType.__name__}({type_name!r}) is already defined')
 
     def __repr__(self, /) -> str:
         return f'{BuiltinType.__name__}({self.type_name!r})'
@@ -210,7 +227,16 @@ TypeBool = BuiltinType('bool')
 TypeByte = BuiltinType('byte')
 TypeInt = BuiltinType('int')
 TypeFixed = BuiltinType('fixed')
+
 TypesNumeric = frozenset((TypeByte, TypeInt, TypeFixed))
+"""
+Set of all numeric types.
+"""
+
+TypesNotNullable = frozenset((TypeBool, TypeByte, TypeInt, TypeFixed))
+"""
+Set of all types that are not nullable.
+"""
 
 TypePoint = BuiltinType('point')
 

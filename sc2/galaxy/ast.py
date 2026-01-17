@@ -688,6 +688,7 @@ class Struct(Identifiable, Type):
     # region Type attributes
     is_declarable: ClassVar[bool] = True
     is_assignable: ClassVar[bool] = False
+    is_nullable: ClassVar[bool] = False
     is_returnable: ClassVar[bool] = False
 
     @property
