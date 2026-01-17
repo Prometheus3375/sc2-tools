@@ -488,7 +488,7 @@ class Parser:
         # (expr)-number
         # var <= (expr)-number
         'ZERO':          r'0+',
-        'INT_B':         r'0[bB][01]+',
+        # 'INT_B':         r'0[bB][01]+',  # Not supported
         'INT_O':         r'0[0-7]+',
         'INT_D':         r'[1-9]\d*',
         'INT_H':         r'0[xX][0-9a-fA-F]+',
@@ -771,11 +771,11 @@ class Parser:
         if li.python_value not in BOUNDS_INT:
             self.log_error(f'Literal {value!r} is out of int range', loc)
 
-    def p_literal_int_b(self, p: YaccProduction, /) -> None:
-        """
-        literal : INT_B
-        """
-        self._literal_int(p, 2)
+    # def p_literal_int_b(self, p: YaccProduction, /) -> None:
+    #     """
+    #     literal : INT_B
+    #     """
+    #     self._literal_int(p, 2)
 
     def p_literal_int_o(self, p: YaccProduction, /) -> None:
         """
