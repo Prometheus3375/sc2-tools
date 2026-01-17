@@ -969,7 +969,8 @@ class Parser:
 
     def p_for(self, p: YaccProduction, /) -> None:
         """
-        for : FOR LP evaluation SEMI evaluation SEMI evaluation RP statement
+        for : FOR LP evaluation SEMI expression SEMI evaluation RP scope
+        for : FOR LP evaluation SEMI empty SEMI evaluation RP scope
         """
         p[0] = For(
             init_clause=p[3],
