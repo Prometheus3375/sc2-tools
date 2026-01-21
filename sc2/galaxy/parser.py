@@ -883,7 +883,7 @@ class Parser:
         """
         p[0] = BreakContinue(p[1], scope_level=self.scope_level)
 
-    def p_return_statement_simple(self, p: YaccProduction, /) -> None:
+    def p_return_statement_void(self, p: YaccProduction, /) -> None:
         """
         statement : RETURN SEMI
         """
