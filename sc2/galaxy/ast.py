@@ -63,10 +63,6 @@ from typing import Any, ClassVar, NamedTuple, Self, TypeAliasType, TypeIs, Union
 from .types import *
 
 
-# todo freeze all dataclasses once the issue is fixed.
-#  https://github.com/python/cpython/issues/135228#issuecomment-3755979059
-
-
 class Loc(NamedTuple):
     """
     Location in a text file.
@@ -101,20 +97,11 @@ class Identifiable(Node, metaclass=ABCMeta):
         raise NotImplementedError
 
     @property
-    def identifier_type(self, /) -> Type:
-        """
-        Type of identifier of this identifiable when the identifier is used in expressions.
-        """
-        if isinstance(self.type, UnknownType):
-            return TypeAny
-
-        return self.type
-
-    @property
     @abstractmethod
-    def dimensions(self, /) -> int:
+    def as_type(self, /) -> Type | None:
         """
-        Number of dimensions of this identifiable.
+        An instance of :class:`Type` that allows this identifiable
+        to act as a type or ``None`` if it is not possible.
         """
         raise NotImplementedError
 
@@ -260,9 +247,7 @@ class Variable(Identifiable):
     is_const: bool = field(default=False, kw_only=True)
     scope_level: int = field(kw_only=True)
 
-    @property
-    def dimensions(self, /) -> int:
-        return len(self.indexes)
+    as_type: ClassVar[None] = None
 
 
 type Assignable = Identifier | MemberAccess
@@ -575,7 +560,7 @@ class Parameter(Identifiable):
     type: Type = field()
     identifier: str = field()
 
-    dimensions: ClassVar[int] = 0
+    as_type: ClassVar[None] = None
     is_const: ClassVar[bool] = False
     scope_level: ClassVar[int] = LOCAL_NAMESPACE_SL
 
@@ -592,7 +577,7 @@ class Function(Identifiable):
     scope: ScopeWithNamespace[Variable | Statement, Parameter | Variable] | None = None
     is_native: bool = field(default=False, kw_only=True)
 
-    dimensions: ClassVar[int] = 0
+    as_type: ClassVar[None] = None
     is_const: ClassVar[bool] = True
     scope_level: ClassVar[int] = GLOBAL_NAMESPACE_SL
 
@@ -656,12 +641,9 @@ class StructMember(Identifiable):
     indexes: Indexes
     identifier: str = field()
 
+    as_type: ClassVar[None] = None
     is_const: ClassVar[bool] = False
     scope_level: ClassVar[int] = LOCAL_NAMESPACE_SL
-
-    @property
-    def dimensions(self, /) -> int:
-        return len(self.indexes)
 
 
 @final
