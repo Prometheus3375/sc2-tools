@@ -714,6 +714,26 @@ class Parser:
         #  and expression has a compatible type
         p[0] = Assignment(p[1], p[2], p[3])
 
+    def _verify_dimensions(
+            self,
+            /,
+            specified: int,
+            required: int,
+            identifier_name: str,
+            identifier: str,
+            loc: Loc,
+            ) -> None:
+        """
+        If the given dimensions do not match, emits as error.
+        """
+        if specified != required:
+            noun = 'dimension' if required == 1 else 'dimensions'
+            self.log_error(
+                f'{identifier_name} {identifier!r} must specify '
+                f'{required} {noun}, got {specified}',
+                loc,
+                )
+
     def p_assignable(self, p: YaccProduction, /) -> None:
         """
         assignable : NAME
@@ -721,23 +741,59 @@ class Parser:
         """
         identifier, loc = self.production_value_loc(p, 1)
         indexes: Indexes = p[2] if len(p) == 3 else []
-        idf = self.get_identifiable(identifier)
-        if idf is None:
-            type_ = TypeAny
-            is_const = False
-            self.log_error(f'Unknown identifier {identifier!r}', loc)
+
+        previous_symbol: LexToken | YaccSymbol = p.stack[-1]
+        if previous_symbol.type == 'DOT':
+            parent: Assignable = p[-2]
+            # as_expression_type should be redundant, but it doesn't hurt.
+            parent_type = parent.type.as_expression_type
+            if isinstance(parent_type, StructInstanceType):
+                member = parent_type.get_struct_member(identifier)
+                if member is None:
+                    type_ = TypeAny
+                    is_const = False
+                    self.log_error(
+                        f'Identifier {identifier!r} is not a member of struct '
+                        f'{parent_type.struct.identifier!r}',
+                        loc,
+                        )
+
+                else:
+                    type_ = member.type.as_expression_type
+                    is_const = member.is_const
+                    self._verify_dimensions(
+                        specified=len(indexes),
+                        required=member.type.dimensions,
+                        identifier_name='Struct member',
+                        identifier=identifier,
+                        loc=loc,
+                        )
+
+            else:
+                type_ = TypeAny
+                is_const = False
+                if parent_type is not TypeAny:
+                    self.log_error(
+                        'Only struct instances can access members',
+                        self.symbol_loc(previous_symbol),
+                        )
 
         else:
-            type_ = idf.identifier_type
-            is_const = idf.is_const
-            specified_dimensions = len(indexes)
-            required_dimensions = idf.dimensions
-            if specified_dimensions != required_dimensions:
-                noun = 'dimension' if required_dimensions == 1 else 'dimensions'
-                self.log_error(
-                    f'Identifier {identifier!r} must specify '
-                    f'{required_dimensions} {noun}, got {specified_dimensions}',
-                    loc,
+            idf = self.get_identifiable(identifier)
+            if idf is None:
+                type_ = TypeAny
+                is_const = False
+                self.log_error(f'Unknown identifier {identifier!r}', loc)
+
+            else:
+                type_ = idf.type.as_expression_type
+                is_const = idf.is_const
+                self._verify_dimensions(
+                    specified=len(indexes),
+                    required=idf.type.dimensions,
+                    identifier_name='Identifier',
+                    identifier=identifier,
+                    loc=loc,
                     )
 
         p[0] = Identifier(identifier, indexes, type=type_, is_const=is_const)
@@ -746,7 +802,6 @@ class Parser:
         """
         assignable : assignable DOT assignable
         """
-        # todo verify that first assignable is a struct and second assignable is its member
         p[0] = MemberAccess(p[1], p[3])
 
     def p_literal_null(self, p: YaccProduction, /) -> None:
