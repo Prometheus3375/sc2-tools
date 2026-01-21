@@ -45,6 +45,7 @@ __all__ = (
     'FunctionCall',
     'StructMember',
     'Struct',
+    'StructInstanceType',
     'is_global_statement',
     'is_global_statements',
     'is_indexes',
@@ -686,29 +687,25 @@ class StructMember(Identifiable):
 
 @final
 @dataclass(slots=True)
-class Struct(Identifiable, Type):
+class Struct(Identifiable):
     """
     A struct declaration.
     """
     identifier: str = field()
     scope: ScopeWithNamespace[StructMember, StructMember]
 
-    type: ClassVar[Type] = TypeStruct
-    dimensions: ClassVar[int] = 0
+    _instance_type: StructInstanceType = field(default=None, init=False, repr=False, compare=False)
+
+    type: ClassVar[Type] = TypeStructIdentifier
     is_const: ClassVar[bool] = True
     scope_level: ClassVar[int] = GLOBAL_NAMESPACE_SL
 
-    # region Type attributes
-    is_declarable: ClassVar[bool] = True
-    is_assignable: ClassVar[bool] = False
-    is_nullable: ClassVar[bool] = False
-    is_returnable: ClassVar[bool] = False
-
     @property
-    def type_name(self, /) -> str:
-        return self.identifier
+    def as_type(self, /) -> Type:
+        if self._instance_type is None:
+            self._instance_type = StructInstanceType(self)
 
-    # endregion
+        return self._instance_type
 
     @property
     def members(self, /) -> NamespaceI[StructMember]:
@@ -717,8 +714,50 @@ class Struct(Identifiable, Type):
         """
         return self.scope.namespace
 
+
+@final
+class StructInstanceType(Type):
+    """
+    Type for struct instances.
+    """
+    __slots__ = 'struct',
+
+    def __init__(self, struct: Struct, /) -> None:
+        self.struct = struct
+
+    dimensions: ClassVar[int] = 0
+
+    @property
+    def as_expression_type(self, /) -> Type:
+        return self
+
+    is_declarable: ClassVar[bool] = True
+    is_assignable: ClassVar[bool] = False
+    is_nullable: ClassVar[bool] = False
+    is_returnable: ClassVar[bool] = False
+
+    def __contains__(self, item: str, /) -> bool:
+        return item in self.struct.members
+
+    def __getitem__(self, item: str, /) -> StructMember:
+        return self.struct.members[item]
+
+    def get_struct_member(self, member_name: str, /) -> StructMember | None:
+        """
+        Returns as instance of :class:`StructMember`
+        associated with the given member name
+        or ``None`` if a member with such name does not exist.
+        """
+        return self.struct.members.get(member_name)
+
+    def __eq__(self, other: Any, /) -> bool:
+        if isinstance(other, StructInstanceType):
+            return self.struct is other.struct
+
+        return NotImplemented
+
     def __hash__(self, /) -> int:
-        return hash(self.identifier)
+        return hash(self.struct.identifier)
 
 
 def _unwrap_named_union(t: TypeAliasType, /) -> Iterator[type]:
