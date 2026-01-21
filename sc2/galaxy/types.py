@@ -3,7 +3,7 @@ __all__ = (
     'BUILTIN_TYPES',
     'BuiltinType',
     'UnknownType',
-    'TypeStruct',
+    'TypeStructIdentifier',
     'TypeVoid',
     'TypeNull',
     'TypeAny',
@@ -48,12 +48,10 @@ __all__ = (
     'FIXED_MIN',
     'FIXED_MAX',
     'TypesNumeric',
-    'TypesNotNullable',
     )
 
 from abc import ABCMeta, abstractmethod
-from dataclasses import dataclass, field
-from typing import ClassVar, final
+from typing import Any, ClassVar, final
 
 
 class Type(metaclass=ABCMeta):
@@ -64,9 +62,18 @@ class Type(metaclass=ABCMeta):
 
     @property
     @abstractmethod
-    def type_name(self, /) -> str:
+    def dimensions(self, /) -> int:
         """
-        Name of this type.
+        Number of dimensions of this type.
+        Zero means the type is scalar.
+        """
+        raise NotImplementedError
+
+    @property
+    @abstractmethod
+    def as_expression_type(self, /) -> Type:
+        """
+        Converts this type to a type that can be used in expressions.
         """
         raise NotImplementedError
 
@@ -110,28 +117,35 @@ class Type(metaclass=ABCMeta):
         if not callable(hash_func):
             raise TypeError(f'dunder method __hash__ of {cls} is not callable')
 
+    #     cls.__dict__.pop('__setattr__', None)
+    #     cls.__dict__.pop('__delattr__', None)
+    #
+    # def __setattr__(self, key: str, value: Any, /) -> None:
+    #     raise AttributeError(f'cannot set attributes for instances of {self.__class__}')
+    #
+    # def __delattr__(self, key: str, /) -> None:
+    #     raise AttributeError(f'cannot delete attributes from instances of {self.__class__}')
+
+    def __repr__(self, /) -> str:
+        attrs = ', '.join(f'attr={getattr(self, attr)!r}' for attr in self.__slots__)
+        return f'<{self.__class__.__name__} {attrs}>'
+
 
 @final
-@dataclass(frozen=True, slots=True)
-class UnknownType(Type):
-    """
-    Any undefined type.
-    """
-    type_name: str = field()
-
-    is_declarable: ClassVar[bool] = True
-    is_assignable: ClassVar[bool] = True
-    is_nullable: ClassVar[bool] = True
-    is_returnable: ClassVar[bool] = True
-
-
-@final
-@dataclass(frozen=True, slots=True)
 class SpecialType(Type):
     """
     Special types.
     """
-    type_name: str = field()
+    __slots__ = 'name',
+
+    def __init__(self, name: str, /) -> None:
+        self.name = name
+
+    dimensions: ClassVar[int] = 0
+
+    @property
+    def as_expression_type(self, /) -> Type:
+        return TypeAny
 
     is_declarable: ClassVar[bool] = False
 
@@ -139,62 +153,90 @@ class SpecialType(Type):
     def is_assignable(self, /) -> bool:
         return self is TypeAny
 
-    is_nullable: ClassVar[bool] = True
+    @property
+    def is_nullable(self, /) -> bool:
+        return self is TypeAny
 
     @property
     def is_returnable(self, /) -> bool:
         return self is TypeAny or self is TypeVoid
 
 
-TypeAny = SpecialType('any')
+TypeAny = SpecialType('TypeAny')
 """
 Special type to denote that actual type is unknown during compile time.
 """
 
-TypeNull = SpecialType('null')
+TypeNull = SpecialType('TypeNull')
 """
 Special type that is used by literal 'null'.
 """
 
-TypeStruct = SpecialType('struct')
+TypeStructIdentifier = SpecialType('TypeStructIdentifier')
 """
 Special type that is used by struct identifiers.
 """
 
-TypeVoid = SpecialType('void')
 
-BUILTIN_TYPES: dict[str, Type] = {TypeVoid.type_name: TypeVoid}
+TypeVoid = SpecialType('TypeVoid')
+
+BUILTIN_TYPES: dict[str, Type] = {'void': TypeVoid}
 """
 A mapping between type names and :class:`BuiltinType` instances.
 """
 
 
 @final
-@dataclass(frozen=True, slots=True)
 class BuiltinType(Type):
     """
     Any type that is built into Galaxy script.
     """
-    type_name: str = field()
+    __slots__ = 'name',
+
+    def __init__(self, name: str, /) -> None:
+        self.name = name
+        existing = BUILTIN_TYPES.setdefault(name, self)
+        if existing is not self:
+            raise ValueError(f'{BuiltinType.__name__} named as {name!r} is already defined')
+
+    dimensions: ClassVar[int] = 0
+
+    @property
+    def as_expression_type(self, /) -> Type:
+        return self
 
     is_declarable: ClassVar[bool] = True
     is_assignable: ClassVar[bool] = True
 
     @property
     def is_nullable(self, /) -> bool:
-        return self not in TypesNotNullable
+        return self not in _TypesNotNullable
 
     is_returnable: ClassVar[bool] = True
 
-    def __init__(self, type_name: str, /) -> None:
-        object.__setattr__(self, 'type_name', type_name)
 
-        existing = BUILTIN_TYPES.setdefault(self.type_name, self)
-        if existing is not self:
-            raise ValueError(f'{BuiltinType.__name__}({type_name!r}) is already defined')
+@final
+class UnknownType(Type):
+    """
+    Any undefined type.
+    """
+    __slots__ = 'name',
 
-    def __repr__(self, /) -> str:
-        return f'{BuiltinType.__name__}({self.type_name!r})'
+    def __init__(self, name: str, /) -> None:
+        self.name = name
+
+    dimensions: ClassVar[int] = 0
+    as_expression_type: ClassVar[Type] = TypeAny
+    is_declarable: ClassVar[bool] = True
+    is_assignable: ClassVar[bool] = True
+    is_nullable: ClassVar[bool] = True
+    is_returnable: ClassVar[bool] = True
+
+    def __eq__(self, other: Any, /) -> bool:
+        return self.name == other.name if isinstance(other, UnknownType) else NotImplemented
+
+    def __hash__(self, /) -> int:
+        return hash(self.name)
 
 
 # https://sc2mapster.fandom.com/wiki/Types/Byte
@@ -230,13 +272,10 @@ TypeFixed = BuiltinType('fixed')
 
 TypesNumeric = frozenset((TypeByte, TypeInt, TypeFixed))
 """
-Set of all numeric types.
+Set of all builtin numeric types.
 """
 
-TypesNotNullable = frozenset((TypeBool, TypeByte, TypeInt, TypeFixed))
-"""
-Set of all types that are not nullable.
-"""
+_TypesNotNullable = frozenset((TypeBool, TypeByte, TypeInt, TypeFixed))
 
 TypePoint = BuiltinType('point')
 
@@ -275,7 +314,7 @@ TypeWaveTarget = BuiltinType('wavetarget')
 
 
 # noinspection PyUnusedLocal
-def __init__(self, type_name: str, /) -> None:
+def __init__(self, /, *args, **kwargs) -> None:
     raise TypeError(f'cannot instantiate type {self.__class__.__name__!r}')
 
 
