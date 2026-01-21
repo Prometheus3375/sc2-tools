@@ -289,7 +289,12 @@ class Parser:
                 return True
 
         if isinstance(present, Function):
-            if present.is_header and isinstance(node, Function) and node.has_body:
+            if (
+                    present.is_header
+                    and not present.is_native
+                    and isinstance(node, Function)
+                    and node.has_body
+            ):
                 if present.compare_signatures(node):
                     namespace[identifier] = node
                     return True
