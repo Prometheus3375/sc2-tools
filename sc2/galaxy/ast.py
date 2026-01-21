@@ -11,6 +11,7 @@ __all__ = (
     'Variable',
     'Index',
     'Indexes',
+    'ArrayType',
     'Assignable',
     'Assignment',
     'Identifier',
@@ -234,13 +235,51 @@ def is_indexes(a: Any, /) -> TypeIs[Indexes]:
 
 
 @final
+class ArrayType(Type):
+    """
+    Type with several dimensions.
+    """
+    __slots__ = 'base_type', 'indexes', '_hash'
+
+    def __init__(self, base_type: Type, indexes: Indexes, /) -> None:
+        if isinstance(base_type, ArrayType):
+            indexes = base_type.indexes + indexes
+            base_type = base_type.base_type
+
+        self.base_type = base_type
+        self.indexes = indexes
+        self._hash = hash((base_type, self.dimensions))
+
+    @property
+    def dimensions(self, /) -> int:
+        return self.base_type.dimensions + len(self.indexes)
+
+    @property
+    def as_expression_type(self, /) -> Type:
+        return self.base_type.as_expression_type
+
+    is_declarable: ClassVar[bool] = True
+    is_assignable: ClassVar[bool] = False
+    is_nullable: ClassVar[bool] = False
+    is_returnable: ClassVar[bool] = False
+
+    def __eq__(self, other: Any, /) -> bool:
+        if isinstance(other, ArrayType):
+            return self.base_type == other.base_type and self.dimensions == other.dimensions
+
+        return NotImplemented
+
+    def __hash__(self, /) -> int:
+        return self._hash
+
+
+@final
 @dataclass(slots=True)
 class Variable(Identifiable):
     """
     A variable declaration.
     """
     type: Type = field()
-    indexes: Indexes
     identifier: str = field()
     value: Expression | None = None
 
@@ -638,7 +677,6 @@ class StructMember(Identifiable):
     A member of a struct.
     """
     type: Type = field()
-    indexes: Indexes
     identifier: str = field()
 
     as_type: ClassVar[None] = None
