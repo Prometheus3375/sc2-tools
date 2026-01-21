@@ -386,21 +386,21 @@ class Parser:
         line_start = self._lexer.lexdata.rfind('\n', 0, lexpos)
         return Loc(lineno, lexpos - line_start)
 
-    def token_loc(self, t: LexToken, /) -> Loc:
+    def symbol_loc(self, symbol: LexToken | YaccSymbol, /) -> Loc:
         """
-        Get location of the given token.
+        Get location of the given symbol.
         """
-        return self.make_loc(t.lineno, t.lexpos)
+        return self.make_loc(symbol.lineno, symbol.lexpos)
 
     def production_value_loc(self, p: YaccProduction, index: int, /) -> tuple[str, Loc]:
         """
-        Get value and location of the token at the given index of the given production.
+        Get value and location of the symbol at the given index of the given production.
         """
-        token: LexToken = p.slice[index]
-        return token.value, self.token_loc(token)
+        symbol: LexToken | YaccSymbol = p.slice[index]
+        return symbol.value, self.symbol_loc(symbol)
 
     def t_error(self, t: LexToken, /) -> None:
-        self.log_critical(f'Invalid token {t.value!r}', self.token_loc(t))
+        self.log_critical(f'Invalid token {t.value!r}', self.symbol_loc(t))
         self._lexer.skip(len(t.value))
 
     def p_error(self, t: LexToken | None, /) -> None:
@@ -411,7 +411,7 @@ class Parser:
                 )
             return
 
-        loc = self.token_loc(t)
+        loc = self.symbol_loc(t)
         self.log_critical(f'Unexpected {t.value!r} (token {t.type!r})', loc)
         if logger.isEnabledFor(DEBUG):
             last_states = self._parser.statestack[-3:]
@@ -693,7 +693,7 @@ class Parser:
         """
         variable : CONST NAME NAME ASSIGN_SIMPLE expression SEMI
         """
-        loc = self.token_loc(p.slice[1])
+        loc = self.symbol_loc(p.slice[1])
         type_, type_loc = self.get_type_from_production(p, 2, declarable=True, assignable=True)
         expression: Expression = p[5]
         # todo check that expression is const and compatible with type
@@ -1014,7 +1014,7 @@ class Parser:
         # Clear the local namespace because parameters of this native were added to it.
         self.local_namespace.clear()
 
-        loc = self.token_loc(p.slice[1])
+        loc = self.symbol_loc(p.slice[1])
         type_, type_loc = self.get_type_from_production(p, 2, returnable=True)
         p[0] = f = Function(type_, p[3], p[4], loc=loc, is_native=True)
         self.add_identifiable(f)
@@ -1079,7 +1079,7 @@ class Parser:
         """
         struct : STRUCT NAME struct_scope SEMI
         """
-        loc = self.token_loc(p.slice[1])
+        loc = self.symbol_loc(p.slice[1])
         p[0] = s = Struct(p[2], p[3], loc=loc)
         self.add_identifiable(s)
 
