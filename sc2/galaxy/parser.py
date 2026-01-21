@@ -710,8 +710,11 @@ class Parser:
         assignment : assignable ASSIGN_SIMPLE expression
                    | assignable ASSIGN_OP expression
         """
-        # todo check that assignable is not const, is not array, has assignable type
-        #  and expression has a compatible type
+        # todo check that assignable is not const, has assignable type
+        #  and expression has a compatible type.
+        #  No need to check assignable for array as it was already done in p_assignable
+        # todo /=, *= Not Working Properly For Fixed
+        #  https://sc2mapster.fandom.com/wiki/Language_Overview#Types
         p[0] = Assignment(p[1], p[2], p[3])
 
     def _verify_dimensions(
@@ -992,18 +995,21 @@ class Parser:
         """
         if : IF LP expression RP scope
         """
+        # todo expression must have bool type
         p[0] = If(p[3], p[5], scope_level=self.scope_level)
 
     def p_if_else(self, p: YaccProduction, /) -> None:
         """
         if_else : IF LP expression RP scope ELSE scope
         """
+        # todo expression must have bool type
         p[0] = IfElse(p[3], p[5], deque(), p[7], scope_level=self.scope_level)
 
     def p_if_else_if(self, p: YaccProduction, /) -> None:
         """
         if_else : IF LP expression RP scope ELSE if
         """
+        # todo expression must have bool type
         else_ifs = deque()
         else_ifs.append(p[7])
         p[0] = IfElse(p[3], p[5], else_ifs, None, scope_level=self.scope_level)
@@ -1012,6 +1018,7 @@ class Parser:
         """
         if_else : IF LP expression RP scope ELSE if_else
         """
+        # todo expression must have bool type
         st: IfElse = p[7]
         st.else_if_statements.appendleft(
             If(st.condition, st.then_statement, scope_level=self.scope_level),
@@ -1025,12 +1032,14 @@ class Parser:
         """
         while : WHILE LP expression RP scope
         """
+        # todo expression must have bool type
         p[0] = While(p[3], p[5], scope_level=self.scope_level)
 
     def p_do_while(self, p: YaccProduction, /) -> None:
         """
         do_while : DO scope WHILE LP expression RP SEMI
         """
+        # todo expression must have bool type
         p[0] = While(
             statement=p[2],
             condition=p[5],
@@ -1043,6 +1052,7 @@ class Parser:
         for : FOR LP evaluation SEMI expression SEMI evaluation RP scope
         for : FOR LP evaluation SEMI empty SEMI evaluation RP scope
         """
+        # todo expression must be empty or have bool type
         p[0] = For(
             init_clause=p[3],
             condition=p[5],
