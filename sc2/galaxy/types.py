@@ -64,6 +64,14 @@ class Type(metaclass=ABCMeta):
 
     @property
     @abstractmethod
+    def identifier(self, /) -> str:
+        """
+        String representation of this type.
+        """
+        raise NotImplementedError
+
+    @property
+    @abstractmethod
     def dimensions(self, /) -> int:
         """
         Number of dimensions of this type.
@@ -155,6 +163,7 @@ class TypeAnyType(ExpressionType):
     def __init__(self, /, *args, **kwargs) -> None:
         raise TypeError(f'cannot instantiate type {TypeAnyType.__name__!r}')
 
+    identifier: Final[str] = '<any>'
     dimensions: Final[int] = 0
     is_declarable: Final[bool] = False
     is_assignable: Final[bool] = True
@@ -176,10 +185,13 @@ class SpecialType(Type):
     """
     Special types.
     """
-    __slots__ = 'name',
+    __slots__ = 'identifier',
+
+    # Annotation required to indicate that abstract property is implemented.
+    identifier: str
 
     def __init__(self, name: str, /) -> None:
-        self.name = name
+        self.identifier = name
 
     dimensions: Final[int] = 0
     as_expression_type: Final[ExpressionType] = TypeAny
@@ -189,12 +201,12 @@ class SpecialType(Type):
     is_returnable: Final[bool] = False
 
 
-TypeNull = SpecialType('TypeNull')
+TypeNull = SpecialType('<null>')
 """
 Special type that is used by literal 'null'.
 """
 
-TypeStructIdentifier = SpecialType('TypeStructIdentifier')
+TypeStructIdentifier = SpecialType('<struct>')
 """
 Special type that is used by struct identifiers.
 """
@@ -210,10 +222,12 @@ class BuiltinType(ExpressionType):
     """
     Any type that is built into Galaxy script.
     """
-    __slots__ = 'name',
+    __slots__ = 'identifier',
+
+    identifier: str
 
     def __init__(self, name: str, /) -> None:
-        self.name = name
+        self.identifier = name
         existing = BUILTIN_TYPES.setdefault(name, self)
         if existing is not self:
             raise ValueError(f'{BuiltinType.__name__} named as {name!r} is already defined')
@@ -244,6 +258,10 @@ class UnknownType(Type):
 
     def __init__(self, name: str, /) -> None:
         self.name = name
+
+    @property
+    def identifier(self, /) -> str:
+        return f'<{self.name}>'
 
     dimensions: Final[int] = 0
     as_expression_type: Final[Type] = TypeAny
