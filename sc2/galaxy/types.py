@@ -53,7 +53,7 @@ __all__ = (
     )
 
 from abc import ABCMeta, abstractmethod
-from typing import Any, ClassVar, final
+from typing import Any, Final, final
 
 
 class Type(metaclass=ABCMeta):
@@ -155,11 +155,11 @@ class TypeAnyType(ExpressionType):
     def __init__(self, /, *args, **kwargs) -> None:
         raise TypeError(f'cannot instantiate type {TypeAnyType.__name__!r}')
 
-    dimensions: ClassVar[int] = 0
-    is_declarable: ClassVar[bool] = False
-    is_assignable: ClassVar[bool] = True
-    is_nullable: ClassVar[bool] = True
-    is_returnable: ClassVar[bool] = True
+    dimensions: Final[int] = 0
+    is_declarable: Final[bool] = False
+    is_assignable: Final[bool] = True
+    is_nullable: Final[bool] = True
+    is_returnable: Final[bool] = True
 
     def __repr__(self, /) -> str:
         return 'TypeAny'
@@ -181,12 +181,12 @@ class SpecialType(Type):
     def __init__(self, name: str, /) -> None:
         self.name = name
 
-    dimensions: ClassVar[int] = 0
-    as_expression_type: ClassVar[ExpressionType] = TypeAny
-    is_declarable: ClassVar[bool] = False
-    is_assignable: ClassVar[bool] = False
-    is_nullable: ClassVar[bool] = False
-    is_returnable: ClassVar[bool] = False
+    dimensions: Final[int] = 0
+    as_expression_type: Final[ExpressionType] = TypeAny
+    is_declarable: Final[bool] = False
+    is_assignable: Final[bool] = False
+    is_nullable: Final[bool] = False
+    is_returnable: Final[bool] = False
 
 
 TypeNull = SpecialType('TypeNull')
@@ -218,7 +218,7 @@ class BuiltinType(ExpressionType):
         if existing is not self:
             raise ValueError(f'{BuiltinType.__name__} named as {name!r} is already defined')
 
-    dimensions: ClassVar[int] = 0
+    dimensions: Final[int] = 0
 
     @property
     def is_declarable(self, /) -> bool:
@@ -232,7 +232,7 @@ class BuiltinType(ExpressionType):
     def is_nullable(self, /) -> bool:
         return self not in _TypesNotNullable
 
-    is_returnable: ClassVar[bool] = True
+    is_returnable: Final[bool] = True
 
 
 @final
@@ -245,12 +245,12 @@ class UnknownType(Type):
     def __init__(self, name: str, /) -> None:
         self.name = name
 
-    dimensions: ClassVar[int] = 0
-    as_expression_type: ClassVar[Type] = TypeAny
-    is_declarable: ClassVar[bool] = True
-    is_assignable: ClassVar[bool] = True
-    is_nullable: ClassVar[bool] = True
-    is_returnable: ClassVar[bool] = True
+    dimensions: Final[int] = 0
+    as_expression_type: Final[Type] = TypeAny
+    is_declarable: Final[bool] = True
+    is_assignable: Final[bool] = True
+    is_nullable: Final[bool] = True
+    is_returnable: Final[bool] = True
 
     def __eq__(self, other: Any, /) -> bool:
         return self.name == other.name if isinstance(other, UnknownType) else NotImplemented
