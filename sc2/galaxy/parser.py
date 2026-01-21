@@ -302,7 +302,8 @@ class Parser:
                     return False
 
         self.log_error(
-            f'Redeclaration of {present.nt_name} {identifier!r} declared at {present.loc}',
+            f'Redeclaration of {present.__class__.__name__} {identifier!r} '
+            f'declared at {present.loc}',
             node.loc,
             )
         return False

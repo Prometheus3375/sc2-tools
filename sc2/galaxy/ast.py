@@ -84,13 +84,6 @@ class Node:
     """
     __slots__ = ()
 
-    @property
-    def nt_name(self, /) -> str:
-        """
-        Type name of this node.
-        """
-        return self.__class__.__name__
-
 
 @dataclass
 class Identifiable(Node, metaclass=ABCMeta):
