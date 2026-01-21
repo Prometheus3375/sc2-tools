@@ -1,5 +1,7 @@
 __all__ = (
     'Type',
+    'ExpressionType',
+    'TypeAnyType',
     'BUILTIN_TYPES',
     'BuiltinType',
     'UnknownType',
@@ -71,9 +73,9 @@ class Type(metaclass=ABCMeta):
 
     @property
     @abstractmethod
-    def as_expression_type(self, /) -> Type:
+    def as_expression_type(self, /) -> ExpressionType:
         """
-        Converts this type to a type that can be used in expressions.
+        Converts this type to a type that can represent results of expressions.
         """
         raise NotImplementedError
 
@@ -131,6 +133,44 @@ class Type(metaclass=ABCMeta):
         return f'<{self.__class__.__name__} {attrs}>'
 
 
+class ExpressionType(Type, metaclass=ABCMeta):
+    """
+    Base class for types that can represent results of expressions.
+    """
+    __slots__ = ()
+
+    @property
+    @final
+    def as_expression_type(self, /) -> ExpressionType:
+        return self
+
+
+@final
+class TypeAnyType(ExpressionType):
+    """
+    A class for ``TypeAny``.
+    """
+    __slots__ = ()
+
+    def __init__(self, /, *args, **kwargs) -> None:
+        raise TypeError(f'cannot instantiate type {TypeAnyType.__name__!r}')
+
+    dimensions: ClassVar[int] = 0
+    is_declarable: ClassVar[bool] = False
+    is_assignable: ClassVar[bool] = True
+    is_nullable: ClassVar[bool] = True
+    is_returnable: ClassVar[bool] = True
+
+    def __repr__(self, /) -> str:
+        return 'TypeAny'
+
+
+TypeAny = object.__new__(TypeAnyType)
+"""
+Special type to denote that actual type is unknown during compile time.
+"""
+
+
 @final
 class SpecialType(Type):
     """
@@ -142,30 +182,12 @@ class SpecialType(Type):
         self.name = name
 
     dimensions: ClassVar[int] = 0
-
-    @property
-    def as_expression_type(self, /) -> Type:
-        return TypeAny
-
+    as_expression_type: ClassVar[ExpressionType] = TypeAny
     is_declarable: ClassVar[bool] = False
+    is_assignable: ClassVar[bool] = False
+    is_nullable: ClassVar[bool] = False
+    is_returnable: ClassVar[bool] = False
 
-    @property
-    def is_assignable(self, /) -> bool:
-        return self is TypeAny
-
-    @property
-    def is_nullable(self, /) -> bool:
-        return self is TypeAny
-
-    @property
-    def is_returnable(self, /) -> bool:
-        return self is TypeAny or self is TypeVoid
-
-
-TypeAny = SpecialType('TypeAny')
-"""
-Special type to denote that actual type is unknown during compile time.
-"""
 
 TypeNull = SpecialType('TypeNull')
 """
@@ -177,17 +199,14 @@ TypeStructIdentifier = SpecialType('TypeStructIdentifier')
 Special type that is used by struct identifiers.
 """
 
-
-TypeVoid = SpecialType('TypeVoid')
-
-BUILTIN_TYPES: dict[str, Type] = {'void': TypeVoid}
+BUILTIN_TYPES: dict[str, BuiltinType] = {}
 """
 A mapping between type names and :class:`BuiltinType` instances.
 """
 
 
 @final
-class BuiltinType(Type):
+class BuiltinType(ExpressionType):
     """
     Any type that is built into Galaxy script.
     """
@@ -202,11 +221,12 @@ class BuiltinType(Type):
     dimensions: ClassVar[int] = 0
 
     @property
-    def as_expression_type(self, /) -> Type:
-        return self
+    def is_declarable(self, /) -> bool:
+        return self is not TypeVoid
 
-    is_declarable: ClassVar[bool] = True
-    is_assignable: ClassVar[bool] = True
+    @property
+    def is_assignable(self, /) -> bool:
+        return self is not TypeVoid
 
     @property
     def is_nullable(self, /) -> bool:
@@ -265,6 +285,7 @@ Minimum possible value of type ``TypeFixed``.
 # todo add sizes of every variable in bits to check local size limit
 #  the limit is 32767 bytes (almost 32 kilobytes)
 
+TypeVoid = BuiltinType('void')
 TypeBool = BuiltinType('bool')
 TypeByte = BuiltinType('byte')
 TypeInt = BuiltinType('int')
@@ -275,7 +296,7 @@ TypesNumeric = frozenset((TypeByte, TypeInt, TypeFixed))
 Set of all builtin numeric types.
 """
 
-_TypesNotNullable = frozenset((TypeBool, TypeByte, TypeInt, TypeFixed))
+_TypesNotNullable = frozenset((TypeVoid, TypeBool, TypeByte, TypeInt, TypeFixed))
 
 TypePoint = BuiltinType('point')
 
