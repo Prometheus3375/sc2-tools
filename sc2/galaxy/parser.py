@@ -1046,7 +1046,7 @@ class Parser:
             self.log_error(f'Unknown identifier {identifier!r}', loc)
 
         elif isinstance(idf, Function):
-            type_ = idf.identifier_type
+            type_ = idf.return_type.as_expression_type
 
             # todo verify size and types of the argument list
 
