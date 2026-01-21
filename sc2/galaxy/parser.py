@@ -641,7 +641,7 @@ class Parser:
         """
         index : LB expression RB
         """
-        # todo expression type must be int and const
+        # todo expression type must be int or byte
         p[0] = Index(p[2])
 
     def p_variable_scalar(self, p: YaccProduction, /) -> None:
@@ -651,7 +651,6 @@ class Parser:
         type_, type_loc = self.get_type_from_production(p, 1, declarable=True)
         p[0] = v = Variable(
             type=type_,
-            indexes=[],
             identifier=p[2],
             scope_level=self.scope_level,
             loc=type_loc,
@@ -662,10 +661,10 @@ class Parser:
         """
         variable : NAME indexes NAME SEMI
         """
+        # todo all expressions in indexes must be const
         type_, type_loc = self.get_type_from_production(p, 1, declarable=True)
         p[0] = v = Variable(
-            type=type_,
-            indexes=p[2],
+            type=ArrayType(type_, p[2]),
             identifier=p[3],
             scope_level=self.scope_level,
             loc=type_loc,
@@ -681,7 +680,6 @@ class Parser:
         # todo check that expression is compatible with type
         p[0] = v = Variable(
             type=type_,
-            indexes=[],
             identifier=p[2],
             value=expression,
             scope_level=self.scope_level,
@@ -699,7 +697,6 @@ class Parser:
         # todo check that expression is const and compatible with type
         p[0] = v = Variable(
             type=type_,
-            indexes=[],
             identifier=p[3],
             value=expression,
             is_const=True,
@@ -1064,15 +1061,16 @@ class Parser:
         struct_member : NAME NAME SEMI
         """
         type_, type_loc = self.get_type_from_production(p, 1, declarable=True)
-        p[0] = m = StructMember(type_, [], p[2], loc=type_loc)
+        p[0] = m = StructMember(type=type_, identifier=p[2], loc=type_loc)
         self.add_identifiable(m)
 
     def p_struct_member_array(self, p: YaccProduction, /) -> None:
         """
         struct_member : NAME indexes NAME SEMI
         """
+        # todo all expressions in indexes must be const
         type_, type_loc = self.get_type_from_production(p, 1, declarable=True)
-        p[0] = m = StructMember(type_, p[2], p[3], loc=type_loc)
+        p[0] = m = StructMember(type=ArrayType(type_, p[2]), identifier=p[3], loc=type_loc)
         self.add_identifiable(m)
 
     def p_struct(self, p: YaccProduction, /) -> None:
