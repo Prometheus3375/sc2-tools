@@ -335,13 +335,12 @@ class Parser:
             return type_
 
         idf = self.get_identifiable(name)
-        if isinstance(idf, Type):
-            return idf
-
         if idf is None:
             msg = f'Unknown type {name!r}'
-        else:
+        elif (idf_type := idf.as_type) is None:
             msg = f'Identifier {name!r} cannot be used as a type'
+        else:
+            return idf_type
 
         self.log_error(msg, loc)
         unknown = self.unknown_types.get(name)
