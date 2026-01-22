@@ -5,6 +5,7 @@ __all__ = (
     'TypeAny',
     'TypeNull',
     'TypeStructIdentifier',
+    'TypeTypeDefIdentifier',
     'BUILTIN_TYPES',
     'BuiltinType',
     'UnknownType',
@@ -197,9 +198,9 @@ TypeStructIdentifier = SpecialType('<struct>')
 Special type that is used by struct identifiers.
 """
 
-BUILTIN_TYPES: dict[str, BuiltinType] = {}
+TypeTypeDefIdentifier = SpecialType('<typedef>')
 """
-A mapping between type names and :class:`BuiltinType` instances.
+Special type that is used by type definition identifiers.
 """
 
 
@@ -235,6 +236,12 @@ class BuiltinType(ExpressionType):
         return self not in _TypesNotNullable
 
     is_returnable: Final[bool] = True
+
+
+BUILTIN_TYPES: dict[str, BuiltinType] = {}
+"""
+A mapping between type names and :class:`BuiltinType` instances.
+"""
 
 
 @final
