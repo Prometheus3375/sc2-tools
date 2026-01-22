@@ -329,6 +329,7 @@ class Identifier(Expression):
 
     type: ExpressionType = field(kw_only=True)
     is_const: bool = field(kw_only=True)
+    identifiable: Identifiable | None = field(kw_only=True)
 
 
 @final
