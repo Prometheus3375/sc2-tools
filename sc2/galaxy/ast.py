@@ -1109,6 +1109,13 @@ class AbstractFormatter(metaclass=ABCMeta):
         """
         raise NotImplementedError
 
+    @abstractmethod
+    def format_type_definition(self, n: TypeDefinition, /) -> str:
+        """
+        Formats a type definition.
+        """
+        raise NotImplementedError
+
 
 def _make_type2format(cls, /) -> dict[type[Node], Callable[[AbstractFormatter, Node], str]]:
     type2format = {}
