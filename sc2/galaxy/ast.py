@@ -131,7 +131,7 @@ class Identifiable(Node, metaclass=ABCMeta):
         """
         raise NotImplementedError
 
-    loc: Loc = field(repr=False, hash=False, compare=False, kw_only=True)
+    loc: Loc = field(repr=False, compare=False, kw_only=True)
     """
     Location of this identifiable.
     """
