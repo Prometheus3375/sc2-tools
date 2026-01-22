@@ -749,6 +749,7 @@ class Parser:
         if identifier in BUILTIN_TYPES:
             type_ = TypeAny
             is_const = False
+            idf = None
             self.log_error(
                 f'Builtin type {identifier!r} cannot be '
                 f'an assignee or an expression',
@@ -760,8 +761,8 @@ class Parser:
             # as_expression_type should be redundant, but it doesn't hurt.
             parent_type = parent.type.as_expression_type
             if isinstance(parent_type, StructInstanceType):
-                member = parent_type.get_struct_member(identifier)
-                if member is None:
+                idf = parent_type.get_struct_member(identifier)
+                if idf is None:
                     type_ = TypeAny
                     is_const = False
                     self.log_error(
@@ -771,11 +772,11 @@ class Parser:
                         )
 
                 else:
-                    type_ = member.type.as_expression_type
-                    is_const = member.is_const
+                    type_ = idf.type.as_expression_type
+                    is_const = idf.is_const
                     self._verify_dimensions(
                         specified=len(indexes),
-                        required=member.type.dimensions,
+                        required=idf.type.dimensions,
                         identifier_name='Struct member',
                         identifier=identifier,
                         loc=loc,
@@ -784,6 +785,7 @@ class Parser:
             else:
                 type_ = TypeAny
                 is_const = False
+                idf = None
                 if parent_type is not TypeAny:
                     self.log_error(
                         'Only struct instances can access members',
@@ -808,7 +810,7 @@ class Parser:
                     loc=loc,
                     )
 
-        p[0] = Identifier(identifier, indexes, type=type_, is_const=is_const)
+        p[0] = Identifier(identifier, indexes, type=type_, is_const=is_const, identifiable=idf)
 
     def p_assignable_member(self, p: YaccProduction, /) -> None:
         """
