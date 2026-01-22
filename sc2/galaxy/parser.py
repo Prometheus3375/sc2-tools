@@ -788,7 +788,8 @@ class Parser:
                 idf = None
                 if parent_type is not TypeAny:
                     self.log_error(
-                        'Only struct instances can access members',
+                        f'Only struct instances can access members, '
+                        f'got {parent_type.identifier}',
                         self.symbol_loc(previous_symbol),
                         )
 
