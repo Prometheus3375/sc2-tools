@@ -723,31 +723,30 @@ class Struct(Identifiable):
 
 
 @final
-class StructInstanceType(Type):
+class StructInstanceType(ExpressionType):
     """
     Type for struct instances.
     """
-    __slots__ = 'struct',
+    __slots__ = '_struct',
 
     def __init__(self, struct: Struct, /) -> None:
-        self.struct = struct
-
-    dimensions: ClassVar[int] = 0
+        self._struct = struct
 
     @property
-    def as_expression_type(self, /) -> Type:
-        return self
+    def identifier(self, /) -> str:
+        return self._struct.identifier
 
+    dimensions: ClassVar[int] = 0
     is_declarable: ClassVar[bool] = True
     is_assignable: ClassVar[bool] = False
     is_nullable: ClassVar[bool] = False
     is_returnable: ClassVar[bool] = False
 
     def __contains__(self, item: str, /) -> bool:
-        return item in self.struct.members
+        return item in self._struct.members
 
     def __getitem__(self, item: str, /) -> StructMember:
-        return self.struct.members[item]
+        return self._struct.members[item]
 
     def get_struct_member(self, member_name: str, /) -> StructMember | None:
         """
@@ -755,16 +754,16 @@ class StructInstanceType(Type):
         associated with the given member name
         or ``None`` if a member with such name does not exist.
         """
-        return self.struct.members.get(member_name)
+        return self._struct.members.get(member_name)
 
     def __eq__(self, other: Any, /) -> bool:
         if isinstance(other, StructInstanceType):
-            return self.struct is other.struct
+            return self._struct is other._struct
 
         return NotImplemented
 
     def __hash__(self, /) -> int:
-        return hash(self.struct.identifier)
+        return hash(self.identifier)
 
 
 def _unwrap_named_union(t: TypeAliasType, /) -> Iterator[type]:
