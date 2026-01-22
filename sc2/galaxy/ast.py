@@ -238,7 +238,7 @@ def is_indexes(a: Any, /) -> TypeIs[Indexes]:
 @final
 class ArrayType(Type):
     """
-    Type with several dimensions.
+    Some type with several dimensions.
     """
     __slots__ = 'base_type', 'indexes', '_hash'
 
@@ -247,16 +247,23 @@ class ArrayType(Type):
             indexes = base_type.indexes + indexes
             base_type = base_type.base_type
 
+        if len(indexes) == 0:
+            raise ValueError('indexes cannot be an empty list')
+
         self.base_type = base_type
         self.indexes = indexes
         self._hash = hash((base_type, self.dimensions))
+
+    @property
+    def identifier(self, /) -> str:
+        return self.base_type.identifier + '[]' * len(self.indexes)
 
     @property
     def dimensions(self, /) -> int:
         return self.base_type.dimensions + len(self.indexes)
 
     @property
-    def as_expression_type(self, /) -> Type:
+    def as_expression_type(self, /) -> ExpressionType:
         return self.base_type.as_expression_type
 
     is_declarable: ClassVar[bool] = True
