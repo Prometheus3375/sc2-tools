@@ -448,6 +448,7 @@ class Parser:
         'const':    'CONST',
         'struct':   'STRUCT',
         'native':   'NATIVE',
+        'typedef':  'TYPEDEF',
         }
 
     simple_tokens = {v: k for k, v in keywords.items()}
@@ -610,6 +611,7 @@ class Parser:
                          | variable
                          | function
                          | struct
+                         | type_definition
         expression : literal
                    | assignable
                    | function_call
@@ -1157,5 +1159,23 @@ class Parser:
         loc = self.symbol_loc(p.slice[1])
         p[0] = s = Struct(p[2], p[3], loc=loc)
         self.add_identifiable(s)
+
+    def p_type_definition_scalar(self, p: YaccProduction, /) -> None:
+        """
+        type_definition : TYPEDEF NAME NAME SEMI
+        """
+        loc = self.symbol_loc(p.slice[1])
+        type_, type_loc = self.get_type_from_production(p, 2)
+        p[0] = td = TypeDefinition(type_, p[3], loc=loc)
+        self.add_identifiable(td)
+
+    def p_type_definition_array(self, p: YaccProduction, /) -> None:
+        """
+        type_definition : TYPEDEF NAME indexes NAME SEMI
+        """
+        loc = self.symbol_loc(p.slice[1])
+        type_, type_loc = self.get_type_from_production(p, 2)
+        p[0] = td = TypeDefinition(ArrayType(type_, p[3]), p[4], loc=loc)
+        self.add_identifiable(td)
 
     # endregion
