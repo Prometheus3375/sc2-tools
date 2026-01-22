@@ -290,10 +290,10 @@ class Variable(Identifiable):
     type: Type = field()
     identifier: str = field()
     value: Expression | None = None
-
     is_const: bool = field(default=False, kw_only=True)
-    scope_level: int = field(kw_only=True)
 
+    # Meta fields
+    scope_level: int = field(repr=False, compare=False, kw_only=True)
     as_type: ClassVar[None] = None
 
 
@@ -327,9 +327,10 @@ class Identifier(Expression):
     identifier: str
     indexes: Indexes
 
-    type: ExpressionType = field(kw_only=True)
-    is_const: bool = field(kw_only=True)
-    identifiable: Identifiable | None = field(kw_only=True)
+    # Meta fields
+    type: ExpressionType = field(repr=False, compare=False, kw_only=True)
+    is_const: bool = field(repr=False, compare=False, kw_only=True)
+    identifiable: Identifiable | None = field(repr=False, compare=False, kw_only=True)
 
 
 @final
@@ -341,6 +342,7 @@ class MemberAccess(Expression):
     parent: Assignable
     member: Assignable
 
+    # Meta fields
     is_const: ClassVar[bool] = False
 
     @property
@@ -357,7 +359,8 @@ class Literal(Expression):
     value: str
     python_value: None | bool | int | float | str
 
-    type: ExpressionType = field(kw_only=True)
+    # Meta fields
+    type: ExpressionType = field(repr=False, compare=False, kw_only=True)
     is_const: ClassVar[bool] = True
 
     @classmethod
@@ -443,9 +446,10 @@ class BinaryExpression(Expression):
     operator: str
     op_r: Expression
 
+    # Meta fields
+    # todo make type as field(repr=False, compare=False, kw_only=True)
     @property
     def type(self, /) -> ExpressionType:
-        # todo return proper type
         return TypeAny
 
     @property
@@ -549,8 +553,9 @@ class ScopeWithNamespace[T: Node, I: Identifiable](Node):
     A scope declaration with a namespace.
     """
     statements: list[T]
-    namespace: NamespaceI[I] = field(repr=False, hash=False, compare=False)
 
+    # Meta fields
+    namespace: NamespaceI[I] = field(repr=False, compare=False)
     scope_level: ClassVar[int] = GLOBAL_NAMESPACE_SL
 
 
@@ -625,6 +630,7 @@ class Function(Identifiable):
     scope: ScopeWithNamespace[Variable | Statement, Parameter | Variable] | None = None
     is_native: bool = field(default=False, kw_only=True)
 
+    # Meta fields
     as_type: ClassVar[None] = None
     is_const: ClassVar[bool] = True
     scope_level: ClassVar[int] = GLOBAL_NAMESPACE_SL
@@ -675,7 +681,8 @@ class FunctionCall(Expression):
     identifier: str
     arguments: list[Expression]
 
-    type: ExpressionType = field(kw_only=True)
+    # Meta fields
+    type: ExpressionType = field(repr=False, compare=False, kw_only=True)
     is_const: ClassVar[bool] = False
 
 
@@ -688,6 +695,7 @@ class StructMember(Identifiable):
     type: Type = field()
     identifier: str = field()
 
+    # Meta fields
     as_type: ClassVar[None] = None
     is_const: ClassVar[bool] = False
     scope_level: ClassVar[int] = LOCAL_NAMESPACE_SL
@@ -702,8 +710,8 @@ class Struct(Identifiable):
     identifier: str = field()
     scope: ScopeWithNamespace[StructMember, StructMember]
 
+    # Meta fields
     _instance_type: StructInstanceType = field(default=None, init=False, repr=False, compare=False)
-
     type: ClassVar[Type] = TypeStructIdentifier
     is_const: ClassVar[bool] = True
     scope_level: ClassVar[int] = GLOBAL_NAMESPACE_SL
