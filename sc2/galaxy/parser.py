@@ -744,9 +744,18 @@ class Parser:
         """
         identifier, loc = self.production_value_loc(p, 1)
         indexes: Indexes = p[2] if len(p) == 3 else []
+        previous_symbol: LexToken | YaccSymbol
 
-        previous_symbol: LexToken | YaccSymbol = p.stack[-1]
-        if previous_symbol.type == 'DOT':
+        if identifier in BUILTIN_TYPES:
+            type_ = TypeAny
+            is_const = False
+            self.log_error(
+                f'Builtin type {identifier!r} cannot be '
+                f'an assignee or an expression',
+                loc,
+                )
+
+        elif (previous_symbol := p.stack[-1]).type == 'DOT':
             parent: Assignable = p[-2]
             # as_expression_type should be redundant, but it doesn't hurt.
             parent_type = parent.type.as_expression_type
