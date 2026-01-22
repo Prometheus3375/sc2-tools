@@ -745,7 +745,7 @@ class Parser:
         assignable : NAME indexes
         """
         identifier, loc = self.production_value_loc(p, 1)
-        indexes: Indexes = p[2] if len(p) == 3 else []
+        indexes: Indexes = p[2] if len(p) == 3 else ()
         previous_symbol: LexToken | YaccSymbol
 
         if identifier in BUILTIN_TYPES:

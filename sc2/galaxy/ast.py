@@ -59,7 +59,7 @@ __all__ = (
 import gc
 from abc import ABCMeta, abstractmethod
 from collections import deque
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from inspect import signature
 from typing import Any, ClassVar, NamedTuple, Self, TypeAliasType, TypeIs, Union, final
@@ -228,14 +228,14 @@ class Index(Node):
     value: Expression
 
 
-type Indexes = list[Index]
+type Indexes = Sequence[Index]
 
 
 def is_indexes(a: Any, /) -> TypeIs[Indexes]:
     """
     Whether the given object is of type ``Indexes``.
     """
-    return isinstance(a, list) and all(isinstance(i, Index) for i in a)
+    return isinstance(a, Sequence) and all(isinstance(i, Index) for i in a)
 
 
 @final
@@ -246,12 +246,14 @@ class ArrayType(Type):
     __slots__ = '_base_type', '_indexes', '_hash'
 
     def __init__(self, base_type: Type, indexes: Indexes, /) -> None:
-        if isinstance(base_type, ArrayType):
-            indexes = base_type._indexes + indexes
-            base_type = base_type._base_type
-
         if len(indexes) == 0:
             raise ValueError('indexes cannot be an empty list')
+
+        if isinstance(base_type, ArrayType):
+            indexes = (*base_type._indexes, *indexes)
+            base_type = base_type._base_type
+        else:
+            indexes = tuple(indexes)
 
         self._base_type = base_type
         self._indexes = indexes
