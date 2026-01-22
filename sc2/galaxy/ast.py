@@ -100,15 +100,6 @@ class Identifiable(Node, metaclass=ABCMeta):
 
     @property
     @abstractmethod
-    def as_type(self, /) -> Type | None:
-        """
-        An instance of :class:`Type` that allows this identifiable
-        to act as a type or ``None`` if it is not possible.
-        """
-        raise NotImplementedError
-
-    @property
-    @abstractmethod
     def identifier(self, /) -> str:
         """
         Identifier of this identifiable.
@@ -128,6 +119,15 @@ class Identifiable(Node, metaclass=ABCMeta):
     def scope_level(self, /) -> int:
         """
         Scope level of this identifiable.
+        """
+        raise NotImplementedError
+
+    @property
+    @abstractmethod
+    def as_type(self, /) -> Type | None:
+        """
+        An instance of :class:`Type` that allows this identifiable
+        to act as a type or ``None`` if it is not possible.
         """
         raise NotImplementedError
 
@@ -613,9 +613,9 @@ class Parameter(Identifiable):
     type: Type = field()
     identifier: str = field()
 
-    as_type: ClassVar[None] = None
     is_const: ClassVar[bool] = False
     scope_level: ClassVar[int] = LOCAL_NAMESPACE_SL
+    as_type: ClassVar[None] = None
 
 
 @final
@@ -631,9 +631,9 @@ class Function(Identifiable):
     is_native: bool = field(default=False, kw_only=True)
 
     # Meta fields
-    as_type: ClassVar[None] = None
     is_const: ClassVar[bool] = True
     scope_level: ClassVar[int] = GLOBAL_NAMESPACE_SL
+    as_type: ClassVar[None] = None
 
     def type(self, /) -> Type:
         # todo create funcref and cache it in an attribute
@@ -696,9 +696,9 @@ class StructMember(Identifiable):
     identifier: str = field()
 
     # Meta fields
-    as_type: ClassVar[None] = None
     is_const: ClassVar[bool] = False
     scope_level: ClassVar[int] = LOCAL_NAMESPACE_SL
+    as_type: ClassVar[None] = None
 
 
 @final
