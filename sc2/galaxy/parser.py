@@ -791,7 +791,7 @@ class Parser:
                 if parent_type is not TypeAny:
                     self.log_error(
                         f'Only struct instances can access members, '
-                        f'got {parent_type.identifier}',
+                        f'got identifier of type {parent_type.identifier}',
                         self.symbol_loc(previous_symbol),
                         )
 
