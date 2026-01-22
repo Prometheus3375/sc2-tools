@@ -1,14 +1,14 @@
 __all__ = (
     'Type',
     'ExpressionType',
-    'TypeAnyType',
+    'SpecialType',
+    'TypeAny',
+    'TypeNull',
+    'TypeStructIdentifier',
     'BUILTIN_TYPES',
     'BuiltinType',
     'UnknownType',
-    'TypeStructIdentifier',
     'TypeVoid',
-    'TypeNull',
-    'TypeAny',
     'TypeAbilCmd',
     'TypeActor',
     'TypeActorScope',
@@ -154,34 +154,7 @@ class ExpressionType(Type, metaclass=ABCMeta):
 
 
 @final
-class TypeAnyType(ExpressionType):
-    """
-    A class for ``TypeAny``.
-    """
-    __slots__ = ()
-
-    def __init__(self, /, *args, **kwargs) -> None:
-        raise TypeError(f'cannot instantiate type {TypeAnyType.__name__!r}')
-
-    identifier: Final[str] = '<any>'
-    dimensions: Final[int] = 0
-    is_declarable: Final[bool] = False
-    is_assignable: Final[bool] = True
-    is_nullable: Final[bool] = True
-    is_returnable: Final[bool] = True
-
-    def __repr__(self, /) -> str:
-        return 'TypeAny'
-
-
-TypeAny = object.__new__(TypeAnyType)
-"""
-Special type to denote that actual type is unknown during compile time.
-"""
-
-
-@final
-class SpecialType(Type):
+class SpecialType(ExpressionType):
     """
     Special types.
     """
@@ -194,12 +167,24 @@ class SpecialType(Type):
         self.identifier = name
 
     dimensions: Final[int] = 0
-    as_expression_type: Final[ExpressionType] = TypeAny
     is_declarable: Final[bool] = False
-    is_assignable: Final[bool] = False
-    is_nullable: Final[bool] = False
+
+    @property
+    def is_assignable(self, /) -> bool:
+        return self is TypeAny
+
+    @property
+    def is_nullable(self, /) -> bool:
+        return self is TypeAny
+
+    # None of special types can be used as a return type.
     is_returnable: Final[bool] = False
 
+
+TypeAny = SpecialType('<any>')
+"""
+Special type to denote that actual type is unknown during compile time.
+"""
 
 TypeNull = SpecialType('<null>')
 """
