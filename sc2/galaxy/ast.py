@@ -46,6 +46,8 @@ __all__ = (
     'StructMember',
     'Struct',
     'StructInstanceType',
+    'TypeDefinition',
+    'AliasedType',
     'is_global_statement',
     'is_global_statements',
     'is_indexes',
