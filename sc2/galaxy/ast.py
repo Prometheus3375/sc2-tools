@@ -145,7 +145,7 @@ class Expression(Node, metaclass=ABCMeta):
 
     @property
     @abstractmethod
-    def type(self, /) -> Type:
+    def type(self, /) -> ExpressionType:
         """
         Type of this expression.
         """
@@ -153,7 +153,7 @@ class Expression(Node, metaclass=ABCMeta):
 
     @property
     @abstractmethod
-    def is_const(self, /) -> Type:
+    def is_const(self, /) -> bool:
         """
         Whether this expression is known at compile time.
         """
@@ -320,7 +320,7 @@ class Identifier(Expression):
     identifier: str
     indexes: Indexes
 
-    type: Type = field(kw_only=True)
+    type: ExpressionType = field(kw_only=True)
     is_const: bool = field(kw_only=True)
 
 
@@ -336,7 +336,7 @@ class MemberAccess(Expression):
     is_const: ClassVar[bool] = False
 
     @property
-    def type(self, /) -> Type:
+    def type(self, /) -> ExpressionType:
         return self.member.type
 
 
@@ -349,7 +349,7 @@ class Literal(Expression):
     value: str
     python_value: None | bool | int | float | str
 
-    type: Type = field(kw_only=True)
+    type: ExpressionType = field(kw_only=True)
     is_const: ClassVar[bool] = True
 
     @classmethod
@@ -417,11 +417,11 @@ class UnaryExpression(Expression):
     expression: Expression
 
     @property
-    def type(self, /) -> Type:
+    def type(self, /) -> ExpressionType:
         return self.expression.type
 
     @property
-    def is_const(self, /) -> Type:
+    def is_const(self, /) -> bool:
         return self.expression.is_const
 
 
@@ -436,12 +436,12 @@ class BinaryExpression(Expression):
     op_r: Expression
 
     @property
-    def type(self, /) -> Type:
+    def type(self, /) -> ExpressionType:
         # todo return proper type
         return TypeAny
 
     @property
-    def is_const(self, /) -> Type:
+    def is_const(self, /) -> bool:
         return self.op_l.is_const and self.op_r.is_const
 
 
@@ -454,11 +454,11 @@ class PExpression(Expression):
     expression: Expression
 
     @property
-    def type(self, /) -> Type:
+    def type(self, /) -> ExpressionType:
         return self.expression.type
 
     @property
-    def is_const(self, /) -> Type:
+    def is_const(self, /) -> bool:
         return self.expression.is_const
 
 
@@ -667,7 +667,7 @@ class FunctionCall(Expression):
     identifier: str
     arguments: list[Expression]
 
-    type: Type = field(kw_only=True)
+    type: ExpressionType = field(kw_only=True)
     is_const: ClassVar[bool] = False
 
 
