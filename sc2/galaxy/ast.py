@@ -755,14 +755,15 @@ class StructInstanceType(ExpressionType):
     """
     Type for struct instances.
     """
-    __slots__ = '_struct',
+    __slots__ = '_struct', '_identifier'
 
     def __init__(self, struct: Struct, /) -> None:
         self._struct = struct
+        self._identifier = struct.identifier
 
     @property
     def identifier(self, /) -> str:
-        return self._struct.identifier
+        return self._identifier
 
     dimensions: ClassVar[int] = 0
     is_declarable: ClassVar[bool] = True
@@ -786,12 +787,12 @@ class StructInstanceType(ExpressionType):
 
     def __eq__(self, other: Any, /) -> bool:
         if isinstance(other, StructInstanceType):
-            return self._struct is other._struct
+            return self._identifier == other._identifier
 
         return NotImplemented
 
     def __hash__(self, /) -> int:
-        return hash(self.identifier)
+        return hash(self._identifier)
 
 
 def _unwrap_named_union(t: TypeAliasType, /) -> Iterator[type]:
