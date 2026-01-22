@@ -62,6 +62,7 @@ from dataclasses import dataclass, field
 from inspect import signature
 from typing import Any, ClassVar, NamedTuple, Self, TypeAliasType, TypeIs, Union, final
 
+from common.functions import iterate_over_all_subclasses
 from .types import *
 
 
@@ -1134,7 +1135,7 @@ def _make_type2format(cls, /) -> dict[type[Node], Callable[[AbstractFormatter, N
 
 # Clear duplicated dataclasses.
 gc.collect()
-_node_subclasses: set[type] = set(Node.__subclasses__())
+_node_subclasses: set[type] = set(iterate_over_all_subclasses(Node))
 # No need to define methods for abstract classes.
 _node_subclasses.discard(Identifiable)
 _node_subclasses.discard(Statement)
