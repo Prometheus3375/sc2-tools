@@ -725,13 +725,18 @@ class Struct(Identifiable):
     scope: ScopeWithNamespace[StructMember, StructMember]
 
     # Meta fields
-    _instance_type: StructInstanceType = field(default=None, init=False, repr=False, compare=False)
+    _instance_type: StructInstanceType | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+        )
     type: ClassVar[Type] = TypeStructIdentifier
     is_const: ClassVar[bool] = True
     scope_level: ClassVar[int] = GLOBAL_NAMESPACE_SL
 
     @property
-    def as_type(self, /) -> Type:
+    def as_type(self, /) -> StructInstanceType:
         if self._instance_type is None:
             self._instance_type = StructInstanceType(self)
 
