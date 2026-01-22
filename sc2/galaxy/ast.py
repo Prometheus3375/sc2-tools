@@ -240,31 +240,45 @@ class ArrayType(Type):
     """
     Some type with several dimensions.
     """
-    __slots__ = 'base_type', 'indexes', '_hash'
+    __slots__ = '_base_type', '_indexes', '_hash'
 
     def __init__(self, base_type: Type, indexes: Indexes, /) -> None:
         if isinstance(base_type, ArrayType):
-            indexes = base_type.indexes + indexes
-            base_type = base_type.base_type
+            indexes = base_type._indexes + indexes
+            base_type = base_type._base_type
 
         if len(indexes) == 0:
             raise ValueError('indexes cannot be an empty list')
 
-        self.base_type = base_type
-        self.indexes = indexes
+        self._base_type = base_type
+        self._indexes = indexes
         self._hash = hash((base_type, self.dimensions))
 
     @property
+    def base_type(self, /) -> Type:
+        """
+        Type of this array.
+        """
+        return self._base_type
+
+    @property
+    def indexes(self, /) -> Indexes:
+        """
+        Defined dimensions of this array.
+        """
+        return self._indexes
+
+    @property
     def identifier(self, /) -> str:
-        return self.base_type.identifier + '[]' * len(self.indexes)
+        return self._base_type.identifier + '[]' * len(self._indexes)
 
     @property
     def dimensions(self, /) -> int:
-        return self.base_type.dimensions + len(self.indexes)
+        return self._base_type.dimensions + len(self._indexes)
 
     @property
     def as_expression_type(self, /) -> ExpressionType:
-        return self.base_type.as_expression_type
+        return self._base_type.as_expression_type
 
     is_declarable: ClassVar[bool] = True
     is_assignable: ClassVar[bool] = False
@@ -273,7 +287,7 @@ class ArrayType(Type):
 
     def __eq__(self, other: Any, /) -> bool:
         if isinstance(other, ArrayType):
-            return self.base_type == other.base_type and self.dimensions == other.dimensions
+            return self._base_type == other._base_type and self.dimensions == other.dimensions
 
         return NotImplemented
 
