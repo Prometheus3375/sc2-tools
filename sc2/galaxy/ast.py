@@ -197,7 +197,7 @@ class GlobalEmptyType(Node):
     """
     __slots__ = ()
 
-    def __init__(self, /) -> None:
+    def __init__(self, /, *args, **kwargs) -> None:
         raise TypeError(f'cannot instantiate type {GlobalEmptyType.__name__!r}')
 
     def __repr__(self, /) -> str:
@@ -469,7 +469,7 @@ class EmptyType(Node):
     """
     __slots__ = ()
 
-    def __init__(self, /) -> None:
+    def __init__(self, /, *args, **kwargs) -> None:
         raise TypeError(f'cannot instantiate type {EmptyType.__name__!r}')
 
     def __repr__(self, /) -> str:
