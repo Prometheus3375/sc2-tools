@@ -172,7 +172,7 @@ Scope level of the local namespace.
 
 type NamespaceI[I: Identifiable] = dict[str, I]
 type Namespace = NamespaceI[Identifiable]
-type GlobalStatement = GlobalEmptyType | Include | Variable | Function | Struct
+type GlobalStatement = GlobalEmptyType | Include | Variable | Function | Struct | TypeDefinition
 type GlobalStatements = list[GlobalStatement]
 
 
@@ -793,6 +793,80 @@ class StructInstanceType(ExpressionType):
 
     def __hash__(self, /) -> int:
         return hash(self._identifier)
+
+
+@final
+@dataclass(slots=True)
+class TypeDefinition(Identifiable):
+    """
+    A type definition.
+    """
+    aliased_type: Type
+    identifier: str = field()
+
+    # Meta fields
+    _type_obj: AliasedType | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+        )
+    type: ClassVar[Type] = TypeTypeDefIdentifier
+    is_const: ClassVar[bool] = True
+    scope_level: ClassVar[int] = GLOBAL_NAMESPACE_SL
+
+    @property
+    def as_type(self, /) -> AliasedType:
+        if self._type_obj is None:
+            self._type_obj = AliasedType(self)
+
+        return self._type_obj
+
+
+@final
+class AliasedType(Type):
+    """
+    An aliased type.
+    """
+    __slots__ = '_typedef', '_aliased_type',
+
+    def __init__(self, type_def: TypeDefinition, /) -> None:
+        self._typedef = type_def
+        self._aliased_type = type_def.aliased_type
+
+    @property
+    def identifier(self, /) -> str:
+        return self._typedef.identifier
+
+    @property
+    def dimensions(self, /) -> int:
+        return self._aliased_type.dimensions
+
+    @property
+    def as_expression_type(self, /) -> ExpressionType:
+        return self._aliased_type.as_expression_type
+
+    @property
+    def is_declarable(self, /) -> bool:
+        return self._aliased_type.is_declarable
+
+    @property
+    def is_assignable(self, /) -> bool:
+        return self._aliased_type.is_assignable
+
+    @property
+    def is_nullable(self, /) -> bool:
+        return self._aliased_type.is_nullable
+
+    @property
+    def is_returnable(self, /) -> bool:
+        return self._aliased_type.is_returnable
+
+    def __eq__(self, other: Any, /) -> bool:
+        return other == self._aliased_type
+
+    def __hash__(self, /) -> int:
+        return hash(self._aliased_type)
 
 
 def _unwrap_named_union(t: TypeAliasType, /) -> Iterator[type]:
