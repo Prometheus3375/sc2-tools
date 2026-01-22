@@ -156,15 +156,16 @@ class ExpressionType(Type, metaclass=ABCMeta):
 @final
 class SpecialType(ExpressionType):
     """
-    Special types.
+    Any special type.
     """
-    __slots__ = 'identifier',
-
-    # Annotation required to indicate that abstract property is implemented.
-    identifier: str
+    __slots__ = '_name',
 
     def __init__(self, name: str, /) -> None:
-        self.identifier = name
+        self._name = name
+
+    @property
+    def identifier(self, /) -> str:
+        return self._name
 
     dimensions: Final[int] = 0
     is_declarable: Final[bool] = False
@@ -207,15 +208,17 @@ class BuiltinType(ExpressionType):
     """
     Any type that is built into Galaxy script.
     """
-    __slots__ = 'identifier',
-
-    identifier: str
+    __slots__ = '_name',
 
     def __init__(self, name: str, /) -> None:
-        self.identifier = name
+        self._name = name
         existing = BUILTIN_TYPES.setdefault(name, self)
         if existing is not self:
             raise ValueError(f'{BuiltinType.__name__} named as {name!r} is already defined')
+
+    @property
+    def identifier(self, /) -> str:
+        return self._name
 
     dimensions: Final[int] = 0
 
@@ -239,14 +242,14 @@ class UnknownType(Type):
     """
     Any undefined type.
     """
-    __slots__ = 'name',
+    __slots__ = '_name',
 
     def __init__(self, name: str, /) -> None:
-        self.name = name
+        self._name = name
 
     @property
     def identifier(self, /) -> str:
-        return f'<{self.name}>'
+        return self._name
 
     dimensions: Final[int] = 0
     as_expression_type: Final[Type] = TypeAny
@@ -256,10 +259,10 @@ class UnknownType(Type):
     is_returnable: Final[bool] = True
 
     def __eq__(self, other: Any, /) -> bool:
-        return self.name == other.name if isinstance(other, UnknownType) else NotImplemented
+        return self._name == other._name if isinstance(other, UnknownType) else NotImplemented
 
     def __hash__(self, /) -> int:
-        return hash(self.name)
+        return hash(self._name)
 
 
 # https://sc2mapster.fandom.com/wiki/Types/Byte
