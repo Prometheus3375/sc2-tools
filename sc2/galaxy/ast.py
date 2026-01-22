@@ -62,7 +62,7 @@ from collections import deque
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from inspect import signature
-from typing import Any, ClassVar, NamedTuple, Self, TypeAliasType, TypeIs, Union, final
+from typing import Any, ClassVar, Final, NamedTuple, Self, TypeAliasType, TypeIs, Union, final
 
 from common.functions import iterate_over_all_subclasses
 from .types import *
@@ -285,10 +285,10 @@ class ArrayType(Type):
     def as_expression_type(self, /) -> ExpressionType:
         return self._base_type.as_expression_type
 
-    is_declarable: ClassVar[bool] = True
-    is_assignable: ClassVar[bool] = False
-    is_nullable: ClassVar[bool] = False
-    is_returnable: ClassVar[bool] = False
+    is_declarable: Final[bool] = True
+    is_assignable: Final[bool] = False
+    is_nullable: Final[bool] = False
+    is_returnable: Final[bool] = False
 
     def __eq__(self, other: Any, /) -> bool:
         if isinstance(other, ArrayType):
@@ -770,11 +770,11 @@ class StructInstanceType(ExpressionType):
     def identifier(self, /) -> str:
         return self._identifier
 
-    dimensions: ClassVar[int] = 0
-    is_declarable: ClassVar[bool] = True
-    is_assignable: ClassVar[bool] = False
-    is_nullable: ClassVar[bool] = False
-    is_returnable: ClassVar[bool] = False
+    dimensions: Final[int] = 0
+    is_declarable: Final[bool] = True
+    is_assignable: Final[bool] = False
+    is_nullable: Final[bool] = False
+    is_returnable: Final[bool] = False
 
     def __contains__(self, item: str, /) -> bool:
         return item in self._struct.members
