@@ -4,14 +4,23 @@ from collections import Counter, deque
 from collections.abc import Iterator
 from logging import CRITICAL, DEBUG, ERROR, INFO, WARNING, getLogger
 from os.path import dirname
-from typing import Any, TYPE_CHECKING
+from typing import Any, NotRequired, TYPE_CHECKING, TypedDict, Unpack
 
 import ply
 from ply.lex import LexToken, Lexer, lex
 from ply.yacc import YaccProduction, YaccSymbol, yacc
 
 from .ast import *
-from .types import BOUNDS_INT, BUILTIN_TYPES, FIXED_MAX, FIXED_MIN, Type, TypeAny, UnknownType
+from .types import (
+    BOUNDS_INT,
+    BUILTIN_TYPES,
+    FIXED_MAX,
+    FIXED_MIN,
+    FunctionReferenceType,
+    Type,
+    TypeAny,
+    UnknownType,
+    )
 
 if TYPE_CHECKING:
     from dataclasses import dataclass
@@ -68,6 +77,27 @@ def parse_code(
     parser = Parser(debug_lex=debug_lex, debug_yacc=debug_yacc)
     result = parser.parse(text, debug=debug_parsing)
     return result
+
+
+class _VariableKwargs(TypedDict):
+    """
+    Keyword arguments for :meth:`~Parser._declare_variable`.
+    """
+    type: Type
+    identifier: str
+    value: NotRequired[Expression | None]
+    is_const: NotRequired[bool]
+
+
+class _FunctionKwargs(TypedDict):
+    """
+    Keyword arguments for :meth:`~Parser._declare_function`.
+    """
+    return_type: Type
+    identifier: str
+    parameters: list[Parameter]
+    scope: NotRequired[FunctionScope | None]
+    is_native: NotRequired[bool]
 
 
 # noinspection PySingleQuotedDocstring,PyMethodMayBeStatic,PyPep8Naming
@@ -345,7 +375,7 @@ class Parser:
 
         return unknown
 
-    def get_type_from_production(
+    def get_type_from_prod(
             self,
             p: YaccProduction,
             index: int,
@@ -353,27 +383,43 @@ class Parser:
             declarable: bool = False,
             assignable: bool = False,
             returnable: bool = False,
-            ) -> tuple[Type, Loc]:
+            ) -> Type:
         """
-        Gets a token from the given :class:`YaccProduction` at the given index,
-        gets its location and then calls :func:`get_type` with its value.
-        Then for every flag set to ``True`` emit an error
+        Gets a symbol from the given :class:`YaccProduction` at the given index.
+        If the symbol has type ``NAME``, then calls :func:`get_type` with its value.
+        Then for every flag set to ``True`` emits an error
         if the resulting type has such flag set to ``False``.
+        Returns the type.
 
-        Returns the type and its location.
+        If the symbol has type ``function_reference``, returns its value.
+
+        Raises :class:`ValueError` in any other case.
         """
-        name, loc = self.production_value_loc(p, index)
-        type_ = self.get_type(name, loc)
-        if declarable and not type_.is_declarable:
-            self.log_error(f'Type {name} cannot be used in declarations', loc)
+        symbol: LexToken | YaccSymbol = p.slice[index]
+        symbol_type = symbol.type
+        value = symbol.value
+        if symbol_type == 'NAME':
+            loc = self.symbol_loc(symbol)
+            type_ = self.get_type(value, loc)
+            if declarable and not type_.is_declarable:
+                self.log_error(f'Type {value} cannot be used in declarations', loc)
 
-        if assignable and not type_.is_assignable:
-            self.log_error(f'Type {name} cannot be used in assignments and parameters', loc)
+            if assignable and not type_.is_assignable:
+                self.log_error(f'Type {value} cannot be used in assignments and parameters', loc)
 
-        if returnable and not type_.is_returnable:
-            self.log_error(f'Type {name} cannot be used as a return type', loc)
+            if returnable and not type_.is_returnable:
+                self.log_error(f'Type {value} cannot be used as a return type', loc)
 
-        return type_, loc
+            return type_
+
+        if symbol_type == 'function_reference':
+            # Function references always satisfy all flags.
+            return value
+
+        raise ValueError(
+            f'unexpected symbol of type {symbol.type!r} with value {value!r} '
+            f'at production index {index} at location {self.symbol_loc(symbol)}'
+            )
 
     def make_loc(self, lineno: int, lexpos: int, /) -> Loc:
         """
@@ -388,7 +434,15 @@ class Parser:
         """
         return self.make_loc(symbol.lineno, symbol.lexpos)
 
-    def production_value_loc(self, p: YaccProduction, index: int, /) -> tuple[Any, Loc]:
+    def prod_loc(self, p: YaccProduction, index: int = 1, /) -> Loc:
+        """
+        Get location of the symbol at the given index of the given production.
+
+        Index defaults to 1.
+        """
+        return self.symbol_loc(p.slice[index])
+
+    def prod_value_loc(self, p: YaccProduction, index: int, /) -> tuple[Any, Loc]:
         """
         Get value and location of the symbol at the given index of the given production.
         """
@@ -445,6 +499,7 @@ class Parser:
         'struct':   'STRUCT',
         'native':   'NATIVE',
         'typedef':  'TYPEDEF',
+        'funcref':  'FUNCREF',
         }
 
     simple_tokens = {v: k for k, v in keywords.items()}
@@ -642,66 +697,83 @@ class Parser:
         # todo expression type must be int or byte
         p[0] = Index(p[2])
 
+    def p_function_reference(self, p: YaccProduction, /) -> None:
+        """
+        function_reference : FUNCREF LT NAME GT
+        """
+        identifier, loc = self.prod_value_loc(p, 3)
+        idf = self.get_identifiable(identifier)
+        if idf is None:
+            self.log_error(f'Unknown identifier {identifier!r}', loc)
+            p[0] = FunctionReferenceType(identifier)
+        elif isinstance(idf, Function):
+            p[0] = idf.type()
+        else:
+            self.log_error(f'Identifier {identifier!r} is not callable', loc)
+            p[0] = FunctionReferenceType(identifier)
+
+    def _declare_variable(self, p: YaccProduction, /, **kwargs: Unpack[_VariableKwargs]) -> None:
+        """
+        Creates an instance of :class:`Variable`,
+        registering it in the corresponding namespace
+        and assigning it as the rule result.
+        """
+        # todo if expression is given, it must be compatible with type
+        # todo if const is given, expression must be also const
+        p[0] = v = Variable(
+            **kwargs,
+            scope_level=self.scope_level,
+            loc=self.prod_loc(p),
+            )
+        self.add_identifiable(v)
+
     def p_variable_scalar(self, p: YaccProduction, /) -> None:
         """
         variable : NAME NAME SEMI
+        variable : function_reference NAME SEMI
         """
-        type_, type_loc = self.get_type_from_production(p, 1, declarable=True)
-        p[0] = v = Variable(
-            type=type_,
+        self._declare_variable(
+            p,
+            type=self.get_type_from_prod(p, 1, declarable=True),
             identifier=p[2],
-            scope_level=self.scope_level,
-            loc=type_loc,
             )
-        self.add_identifiable(v)
 
     def p_variable_array(self, p: YaccProduction, /) -> None:
         """
         variable : NAME indexes NAME SEMI
+        variable : function_reference indexes NAME SEMI
         """
+        type_ = self.get_type_from_prod(p, 1, declarable=True)
         # todo all expressions in indexes must be const
-        type_, type_loc = self.get_type_from_production(p, 1, declarable=True)
-        p[0] = v = Variable(
-            type=ArrayType(type_, p[2]),
-            identifier=p[3],
-            scope_level=self.scope_level,
-            loc=type_loc,
-            )
-        self.add_identifiable(v)
+        indexes: Indexes = p[2]
+        self._declare_variable(p, type=ArrayType(type_, indexes), identifier=p[3])
 
     def p_variable_assign(self, p: YaccProduction, /) -> None:
         """
         variable : NAME NAME ASSIGN_SIMPLE expression SEMI
+        variable : function_reference NAME ASSIGN_SIMPLE expression SEMI
         """
-        type_, type_loc = self.get_type_from_production(p, 1, declarable=True, assignable=True)
-        expression: Expression = p[4]
-        # todo check that expression is compatible with type
-        p[0] = v = Variable(
-            type=type_,
+        self._declare_variable(
+            p,
+            type=self.get_type_from_prod(p, 1, declarable=True, assignable=True),
             identifier=p[2],
-            value=expression,
-            scope_level=self.scope_level,
-            loc=type_loc,
+            value=p[4],
             )
-        self.add_identifiable(v)
 
+    # No funcref rule here because they cannot be const.
     def p_variable_const(self, p: YaccProduction, /) -> None:
         """
         variable : CONST NAME NAME ASSIGN_SIMPLE expression SEMI
         """
-        loc = self.symbol_loc(p.slice[1])
-        type_, type_loc = self.get_type_from_production(p, 2, declarable=True, assignable=True)
-        expression: Expression = p[5]
-        # todo check that expression is const and compatible with type
-        p[0] = v = Variable(
-            type=type_,
-            identifier=p[3],
-            value=expression,
-            is_const=True,
-            scope_level=self.scope_level,
-            loc=loc,
-            )
-        self.add_identifiable(v)
+        type_ = self.get_type_from_prod(p, 2, declarable=True, assignable=True)
+        if isinstance(type_, AliasedType):
+            self.log_error(
+                f'Custom type {type_.identifier} cannot be used '
+                f'in declarations of constant variables',
+                self.prod_loc(p, 2),
+                )
+
+        self._declare_variable(p, type=type_, identifier=p[3], value=p[5], is_const=True)
 
     def p_assignment(self, p: YaccProduction, /) -> None:
         """
@@ -740,7 +812,7 @@ class Parser:
         assignable : NAME
         assignable : NAME indexes
         """
-        identifier, loc = self.production_value_loc(p, 1)
+        identifier, loc = self.prod_value_loc(p, 1)
         indexes: Indexes = p[2] if len(p) == 3 else ()
         previous_symbol: LexToken | YaccSymbol
 
@@ -843,7 +915,7 @@ class Parser:
 
         Emits an error if overflow is detected.
         """
-        value, loc = self.production_value_loc(p, 1)
+        value, loc = self.prod_value_loc(p, 1)
         p[0] = li = Literal.integer(value, base)
         if li.python_value not in BOUNDS_INT:
             self.log_error(f'Literal {value!r} is out of int range', loc)
@@ -877,7 +949,7 @@ class Parser:
         """
         literal : FIXED
         """
-        value, loc = self.production_value_loc(p, 1)
+        value, loc = self.prod_value_loc(p, 1)
         p[0] = li = Literal.fixed(value)
         if not (FIXED_MIN <= li.python_value <= FIXED_MAX):
             self.log_error(f'Literal {value!r} is out of fixed range', loc)
@@ -1074,47 +1146,77 @@ class Parser:
     def p_parameter(self, p: YaccProduction, /) -> None:
         """
         parameter : NAME NAME
+        parameter : function_reference NAME
         """
-        type_, type_loc = self.get_type_from_production(p, 1, assignable=True)
-        p[0] = param = Parameter(type_, p[2], loc=type_loc)
+        type_ = self.get_type_from_prod(p, 1, assignable=True)
+        p[0] = param = Parameter(type_, p[2], loc=self.prod_loc(p))
         self.add_identifiable(param)
 
+    def _declare_function(self, p: YaccProduction, /, **kwargs: Unpack[_FunctionKwargs]) -> None:
+        """
+        Creates an instance of :class:`Function`,
+        registering it in the corresponding namespace
+        and assigning it as the rule result.
+        """
+        p[0] = f = Function(**kwargs, loc=self.prod_loc(p))
+        self.add_identifiable(f)
+
+        if f.has_no_body:
+            # Clear the local namespace because
+            # parameters of this header/native were added to it.
+            self.local_namespace.clear()
+
+        # todo If there is body, then verify:
+        #  Every branch has a return statement.
+        #  Every return statement has compatible type
+        #  (check via assigning return type of expression to return type of the function).
+        #  Break/continue are only inside loops.
+        #  Potentially check the presence of return/break in infinite loops
+        #  (infinite loops include for with empty condition).
+
+    # No native returns function reference.
     def p_native(self, p: YaccProduction, /) -> None:
         """
         function : NATIVE NAME NAME final_def_arguments SEMI
         """
-        # Clear the local namespace because parameters of this native were added to it.
-        self.local_namespace.clear()
-
-        loc = self.symbol_loc(p.slice[1])
-        type_, type_loc = self.get_type_from_production(p, 2, returnable=True)
-        p[0] = f = Function(type_, p[3], p[4], loc=loc, is_native=True)
-        self.add_identifiable(f)
+        self._declare_function(
+            p,
+            return_type=self.get_type_from_prod(p, 2, returnable=True),
+            identifier=p[3],
+            parameters=p[4],
+            is_native=True,
+            )
 
     def p_function_header(self, p: YaccProduction, /) -> None:
         """
         function : NAME NAME final_def_arguments SEMI
+        function : function_reference NAME final_def_arguments SEMI
         """
-        # Clear the local namespace because parameters of this header were added to it.
-        self.local_namespace.clear()
-
-        type_, type_loc = self.get_type_from_production(p, 1, returnable=True)
-        p[0] = f = Function(type_, p[2], p[3], loc=type_loc)
-        self.add_identifiable(f)
+        self._declare_function(
+            p,
+            return_type=self.get_type_from_prod(p, 1, returnable=True),
+            identifier=p[2],
+            parameters=p[3],
+            )
 
     def p_function(self, p: YaccProduction, /) -> None:
         """
         function : NAME NAME final_def_arguments func_scope
+        function : function_reference NAME final_def_arguments func_scope
         """
-        type_, type_loc = self.get_type_from_production(p, 1, returnable=True)
-        p[0] = f = Function(type_, p[2], p[3], p[4], loc=type_loc)
-        self.add_identifiable(f)
+        self._declare_function(
+            p,
+            return_type=self.get_type_from_prod(p, 1, returnable=True),
+            identifier=p[2],
+            parameters=p[3],
+            scope=p[4],
+            )
 
     def p_function_call(self, p: YaccProduction, /) -> None:
         """
         function_call : NAME final_call_arguments
         """
-        identifier, loc = self.production_value_loc(p, 1)
+        identifier, loc = self.prod_value_loc(p, 1)
         idf = self.get_identifiable(identifier)
         if idf is None:
             type_ = TypeAny
@@ -1134,44 +1236,48 @@ class Parser:
     def p_struct_member_scalar(self, p: YaccProduction, /) -> None:
         """
         struct_member : NAME NAME SEMI
+        struct_member : function_reference NAME SEMI
         """
-        type_, type_loc = self.get_type_from_production(p, 1, declarable=True)
-        p[0] = m = StructMember(type=type_, identifier=p[2], loc=type_loc)
+        type_ = self.get_type_from_prod(p, 1, declarable=True)
+        p[0] = m = StructMember(type=type_, identifier=p[2], loc=self.prod_loc(p))
         self.add_identifiable(m)
 
     def p_struct_member_array(self, p: YaccProduction, /) -> None:
         """
         struct_member : NAME indexes NAME SEMI
+        struct_member : function_reference indexes NAME SEMI
         """
+        type_ = self.get_type_from_prod(p, 1, declarable=True)
         # todo all expressions in indexes must be const
-        type_, type_loc = self.get_type_from_production(p, 1, declarable=True)
-        p[0] = m = StructMember(type=ArrayType(type_, p[2]), identifier=p[3], loc=type_loc)
+        indexes: Indexes = p[2]
+        p[0] = m = StructMember(
+            type=ArrayType(type_, indexes),
+            identifier=p[3],
+            loc=self.prod_loc(p),
+            )
         self.add_identifiable(m)
 
     def p_struct(self, p: YaccProduction, /) -> None:
         """
         struct : STRUCT NAME struct_scope SEMI
         """
-        loc = self.symbol_loc(p.slice[1])
-        p[0] = s = Struct(p[2], p[3], loc=loc)
+        p[0] = s = Struct(p[2], p[3], loc=self.prod_loc(p))
         self.add_identifiable(s)
 
     def p_type_definition_scalar(self, p: YaccProduction, /) -> None:
         """
         type_definition : TYPEDEF NAME NAME SEMI
         """
-        loc = self.symbol_loc(p.slice[1])
-        type_, type_loc = self.get_type_from_production(p, 2)
-        p[0] = td = TypeDefinition(type_, p[3], loc=loc)
+        type_ = self.get_type_from_prod(p, 2)
+        p[0] = td = TypeDefinition(type_, p[3], loc=self.prod_loc(p))
         self.add_identifiable(td)
 
     def p_type_definition_array(self, p: YaccProduction, /) -> None:
         """
         type_definition : TYPEDEF NAME indexes NAME SEMI
         """
-        loc = self.symbol_loc(p.slice[1])
-        type_, type_loc = self.get_type_from_production(p, 2)
-        p[0] = td = TypeDefinition(ArrayType(type_, p[3]), p[4], loc=loc)
+        type_ = self.get_type_from_prod(p, 2)
+        p[0] = td = TypeDefinition(ArrayType(type_, p[3]), p[4], loc=self.prod_loc(p))
         self.add_identifiable(td)
 
     # endregion
