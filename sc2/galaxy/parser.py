@@ -266,18 +266,9 @@ class Parser:
     def add_identifiable(self, node: Identifiable, /) -> bool:
         """
         Adds the given identifiable to the namespace of its scope level.
-        If there is an identifiable with the same name, the next action are performed:
-
-        - If the present identifiable is a variable:
-
-          - If it was declared in the same scope, emits a re-declaration error.
-          - If the scope is different, emits a warning about shadowing.
-
-        - If the present identifiable is a function header
-          and the given identifiable is also a function with the same signature,
-          updates the scope namespace.
-
-        - In any other case emits a re-declaration error.
+        If there is an identifiable with the same name,
+        according to a complicated logic
+        either updates the namespace or emits an error.
 
         Returns ``True`` on successful namespace update and ``False`` otherwise.
         """
@@ -314,20 +305,49 @@ class Parser:
                     )
                 return True
 
-        if isinstance(present, Function):
-            if (
-                    present.is_header
-                    and not present.is_native
-                    and isinstance(node, Function)
-                    and node.has_body
-            ):
-                if present.compare_signatures(node):
+        if isinstance(present, Function) and isinstance(node, Function):
+            signatures_equal = present.compare_signatures(node)
+            match (present.is_native, present.has_no_body, node.is_native, signatures_equal):
+                case (True, _, True, True):
+                    # Natives can be redefined with other natives with the same signature.
+                    # Do not update namespace in such case.
+                    return True
+
+                case (True, _, True, False):
+                    self.log_error(
+                        f'Redeclaration of native function {identifier!r} '
+                        f'with another native with incompatible signature',
+                        node.loc,
+                        )
+                    return False
+
+                case (True, _, False, _):
+                    self.log_error(
+                        f'Redeclaration of native function {identifier!r} '
+                        f'with a non-native function',
+                        node.loc,
+                        )
+                    return False
+
+                case (False, _, True, _):
+                    self.log_error(
+                        f'Redeclaration of function {identifier!r} '
+                        f'declared at {present.loc} with a native function',
+                        node.loc,
+                        )
+                    return False
+
+                case (False, True, False, True):
+                    # Present function is a header,
+                    # it can be safely re-declared with a function with the same signature.
                     namespace[identifier] = node
                     return True
-                else:
+
+                case (False, True, False, False):
                     self.log_error(
-                        f'Implementation has incompatible signature with '
-                        f'function header {identifier!r} declared at {present.loc}',
+                        f'Redeclaration of function {identifier!r} '
+                        f'declared at {present.loc} '
+                        f'with a function having the incompatible signature',
                         node.loc,
                         )
                     return False
@@ -865,6 +885,8 @@ class Parser:
 
         else:
             idf = self.get_identifiable(identifier)
+            # todo if idf is a Function, add it set of functions that is called
+            #  such functions must have implementation
             if idf is None:
                 type_ = TypeAny
                 is_const = False
@@ -1220,6 +1242,8 @@ class Parser:
         arguments: list[Expression] = p[2]
 
         idf = self.get_identifiable(identifier)
+        # todo if idf is a Function, add it set of functions that is called
+        #  such functions must have implementation
         if idf is None:
             result_type = TypeAny
             self.log_error(f'Unknown identifier {identifier!r}', loc)
