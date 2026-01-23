@@ -132,7 +132,7 @@ class Type(metaclass=ABCMeta):
     #     raise AttributeError(f'cannot delete attributes from instances of {self.__class__}')
 
     def __repr__(self, /) -> str:
-        attrs = ', '.join(f'attr={getattr(self, attr)!r}' for attr in self.__slots__)
+        attrs = ', '.join(f'{attr}={getattr(self, attr)!r}' for attr in self.__slots__)
         return f'<{self.__class__.__name__} {attrs}>'
 
 
@@ -297,11 +297,11 @@ class FunctionReferenceType(ExpressionType):
         self._hash = hash((self._return_type, self._parameter_types))
 
     @property
-    def function_name(self, /) -> Type:
+    def function_name(self, /) -> str:
         """
         Name of the function that is referenced.
         """
-        return self._return_type
+        return self._func_name
 
     @property
     def return_type(self, /) -> Type:
