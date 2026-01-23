@@ -1217,21 +1217,40 @@ class Parser:
         function_call : NAME final_call_arguments
         """
         identifier, loc = self.prod_value_loc(p, 1)
+        arguments: list[Expression] = p[2]
+
         idf = self.get_identifiable(identifier)
         if idf is None:
-            type_ = TypeAny
+            result_type = TypeAny
             self.log_error(f'Unknown identifier {identifier!r}', loc)
 
-        elif isinstance(idf, Function):
-            type_ = idf.return_type.as_expression_type
+        # Use as_expression_type to unwrap any AliasedType.
+        elif isinstance(funcref := idf.type.as_expression_type, FunctionReferenceType):
+            result_type = funcref.return_type.as_expression_type
 
-            # todo verify size and types of the argument list
+            required_args_n = len(funcref.parameter_types)
+            specified_args_n = len(arguments)
+            if required_args_n != specified_args_n:
+                noun_req = 'argument' if required_args_n == 1 else 'arguments'
+                verb_spec = 'is' if specified_args_n == 1 else 'are'
+                self.log_error(
+                    f'Function {funcref.function_name!r} '
+                    f'requires {required_args_n} {noun_req} '
+                    f'but {specified_args_n} {verb_spec} given',
+                    loc,
+                    )
+
+            arg: Expression
+            required_type: Type
+            for i, (arg, required_type) in enumerate(zip(arguments, funcref.parameter_types), 1):
+                # todo verify that arg.type can be assigned to required_type
+                pass
 
         else:
-            type_ = TypeAny
+            result_type = TypeAny
             self.log_error(f'Identifier {identifier!r} is not callable', loc)
 
-        p[0] = FunctionCall(p[1], p[2], type=type_)
+        p[0] = FunctionCall(identifier, arguments, type=result_type)
 
     def p_struct_member_scalar(self, p: YaccProduction, /) -> None:
         """
