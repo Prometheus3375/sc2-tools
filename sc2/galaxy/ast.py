@@ -75,6 +75,7 @@ class Loc(NamedTuple):
     """
     line: int
     colon: int
+    # todo add filename
 
     def __str__(self, /) -> str:
         return f'{self.line}:{self.colon}'
@@ -946,30 +947,58 @@ class AbstractFormatter(metaclass=ABCMeta):
     """
     __slots__ = ()
 
-    type2format: dict[type[Node], Callable[[Self, Node], str]]
+    type2format: dict[type, Callable[[Self, Any], str]]
     """
-    Mapping between node types and their format method.
+    Mapping between types and their format method.
     """
 
     def __init_subclass__(cls, /) -> None:
         if not hasattr(cls, '__abstractmethods__'):
             cls.type2format = _make_type2format(cls)
 
-    def format(self, node: Node, /) -> str:
+    def format(self, nt: Node | Type, /) -> str:
         """
-        Formats any node.
+        Formats any node or type.
         """
-        method = self.type2format.get(type(node))
+        method = self.type2format.get(type(nt))
         if method:
-            return method(self, node)
+            return method(self, nt)
 
-        if is_global_statements(node):
-            return self.format_global_statements(node)
+        if is_global_statements(nt):
+            return self.format_global_statements(nt)
 
-        if is_indexes(node):
-            return self.format_indexes(node)
+        if is_indexes(nt):
+            return self.format_indexes(nt)
 
-        raise TypeError(f'cannot format a node of type {type(node)}')
+        raise TypeError(f'cannot format value of type {type(nt)}')
+
+    @abstractmethod
+    def format_special_type(self, t: SpecialType, /) -> str:
+        """
+        Formats a special type.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_builtin_type(self, t: BuiltinType, /) -> str:
+        """
+        Formats a builtin type.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_unknown_type(self, t: UnknownType, /) -> str:
+        """
+        Formats an undefined type.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_function_reference(self, t: FunctionReferenceType, /) -> str:
+        """
+        Formats a type for functions.
+        """
+        raise NotImplementedError
 
     @abstractmethod
     def format_global_statements(self, n: GlobalStatements, /) -> str:
@@ -1003,6 +1032,13 @@ class AbstractFormatter(metaclass=ABCMeta):
     def format_indexes(self, n: Indexes, /) -> str:
         """
         Formats a list of index declarations.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_array_type(self, t: ArrayType, /) -> str:
+        """
+        Formats a type with several dimensions.
         """
         raise NotImplementedError
 
@@ -1077,6 +1113,20 @@ class AbstractFormatter(metaclass=ABCMeta):
         raise NotImplementedError
 
     @abstractmethod
+    def format_break_continue(self, n: BreakContinue, /) -> str:
+        """
+        Formats break and continue statements.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_return(self, n: Return, /) -> str:
+        """
+        Formats return statement.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
     def format_scope(self, n: AnyScope, /) -> str:
         """
         Formats a scope declaration.
@@ -1108,20 +1158,6 @@ class AbstractFormatter(metaclass=ABCMeta):
     def format_for(self, n: For, /) -> str:
         """
         Formats for statement.
-        """
-        raise NotImplementedError
-
-    @abstractmethod
-    def format_break_continue(self, n: BreakContinue, /) -> str:
-        """
-        Formats break and continue statements.
-        """
-        raise NotImplementedError
-
-    @abstractmethod
-    def format_return(self, n: Return, /) -> str:
-        """
-        Formats return statement.
         """
         raise NotImplementedError
 
@@ -1161,9 +1197,23 @@ class AbstractFormatter(metaclass=ABCMeta):
         raise NotImplementedError
 
     @abstractmethod
+    def format_struct_instance_type(self, t: StructInstanceType, /) -> str:
+        """
+        Formats a type for struct instances.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
     def format_type_definition(self, n: TypeDefinition, /) -> str:
         """
         Formats a type definition.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def format_aliased_type(self, t: AliasedType, /) -> str:
+        """
+        Formats an aliased type.
         """
         raise NotImplementedError
 
@@ -1172,7 +1222,9 @@ def _make_type2format(cls, /) -> dict[type[Node], Callable[[AbstractFormatter, N
     type2format = {}
     for method_name in AbstractFormatter.__abstractmethods__:
         method = getattr(cls, method_name)
-        a = signature(method).parameters['n'].annotation
+        parameters = tuple(signature(method).parameters.values())
+        assert len(parameters) == 2, 'abstract formatting methods must have two arguments'
+        a = parameters[1].annotation
         if isinstance(a, type):
             types = (a,)
         elif isinstance(a, TypeAliasType) and isinstance(a.__value__, Union):
@@ -1193,15 +1245,17 @@ def _make_type2format(cls, /) -> dict[type[Node], Callable[[AbstractFormatter, N
 
 # Clear duplicated dataclasses.
 gc.collect()
-_node_subclasses: set[type] = set(iterate_over_all_subclasses(Node))
+_classes_to_format: set[type] = set(iterate_over_all_subclasses(Node))
+_classes_to_format.update(iterate_over_all_subclasses(Type))
 # No need to define methods for abstract classes.
-_node_subclasses.discard(Identifiable)
-_node_subclasses.discard(Statement)
-_node_subclasses.discard(Expression)
+_classes_to_format.discard(ExpressionType)
+_classes_to_format.discard(Identifiable)
+_classes_to_format.discard(Statement)
+_classes_to_format.discard(Expression)
 _types_in_abstract_methods = _make_type2format(AbstractFormatter).keys()
-assert _types_in_abstract_methods >= _node_subclasses, \
-    f'{AbstractFormatter.__name__} does not define methods for the next node types: ' \
-    + ', '.join(map(repr, _node_subclasses - _types_in_abstract_methods))
+assert _types_in_abstract_methods >= _classes_to_format, \
+    f'{AbstractFormatter.__name__} does not define methods for the next classes: ' \
+    + ', '.join(map(repr, _classes_to_format - _types_in_abstract_methods))
 
-del _node_subclasses
+del _classes_to_format
 del _types_in_abstract_methods
