@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import override
 
 from .ast import *
+from .types import BuiltinType, FunctionReferenceType, SpecialType, UnknownType
 
 
 @dataclass(frozen=True, kw_only=True, slots=True)
@@ -91,6 +92,26 @@ class GalaxyFormatter(AbstractFormatter):
     def __init__(self, rules: FormattingRules | None = None, /) -> None:
         self.rules = rules or FormattingRules()
 
+    @property
+    def _space_before_curly(self, /) -> str:
+        return '\n' if self.rules.opening_curly_on_new_line else ' '
+
+    @override
+    def format_special_type(self, t: SpecialType, /) -> str:
+        return t.literal_name
+
+    @override
+    def format_builtin_type(self, t: BuiltinType, /) -> str:
+        return t.literal_name
+
+    @override
+    def format_unknown_type(self, t: UnknownType, /) -> str:
+        return t.name
+
+    @override
+    def format_function_reference(self, t: FunctionReferenceType, /) -> str:
+        return f'funcref<{t.function_name}>'
+
     @override
     def format_global_statements(self, n: GlobalStatements, /) -> str:
         result = []
@@ -109,25 +130,12 @@ class GalaxyFormatter(AbstractFormatter):
         return ''.join(result)
 
     @override
+    def format_global_empty(self, n: GlobalEmptyType, /) -> str:
+        return ';'
+
+    @override
     def format_include(self, n: Include, /) -> str:
         return f'include {n.library_name}'
-
-    @override
-    def format_variable(self, n: Variable, /) -> str:
-        return f'{self.rules.indent * n.scope_level}{self.format(n.value)};'
-
-    @override
-    def format_var_simple(self, n: VarSimple, /) -> str:
-        return f'{n.type_name} {n.identifier}'
-
-    @override
-    def format_var_array(self, n: VarArray, /) -> str:
-        return f'{n.type_name}{self.format_indexes(n.indexes)} {n.identifier}'
-
-    @override
-    def format_var_assign(self, n: VarAssign, /) -> str:
-        prefix = 'const ' if n.is_const else ''
-        return f'{prefix}{n.type_name} {n.identifier} = {self.format(n.value)}'
 
     @override
     def format_index(self, n: Index, /) -> str:
@@ -138,16 +146,27 @@ class GalaxyFormatter(AbstractFormatter):
         return ''.join(map(self.format_index, n))
 
     @override
+    def format_array_type(self, t: ArrayType, /) -> str:
+        return self.format(t.base_type) + self.format_indexes(t.indexes)
+
+    @override
+    def format_variable(self, n: Variable, /) -> str:
+        return (
+            f'{self.rules.indent * n.scope_level}'
+            f'{'static ' if n.is_static else ''}'
+            f'{'const ' if n.is_const else ''}'
+            f'{self.format(n.type)} {n.identifier}'
+            f'{'' if n.value is None else f' = {self.format(n.value)}'};'
+        )
+
+    @override
     def format_assignment(self, n: Assignment, /) -> str:
+        # todo properly convert operator to string
         return f'{self.format(n.assignee)} {n.operator} {self.format(n.value)}'
 
     @override
     def format_identifier(self, n: Identifier, /) -> str:
-        return n.name
-
-    @override
-    def format_indexed_identifier(self, n: IndexedIdentifier, /) -> str:
-        return f'{n.name}{self.format_indexes(n.indexes)}'
+        return f'{n.identifier}{self.format_indexes(n.indexes)}'
 
     @override
     def format_member_access(self, n: MemberAccess, /) -> str:
@@ -155,18 +174,16 @@ class GalaxyFormatter(AbstractFormatter):
 
     @override
     def format_literal(self, n: Literal, /) -> str:
-        match n.value:
-            case None: return 'null'
-            case True: return 'true'
-            case False: return 'false'
-            case other: return other
+        return n.value
 
     @override
     def format_unary_expression(self, n: UnaryExpression, /) -> str:
+        # todo properly convert operator to string
         return f'{n.operator}{self.format(n.expression)}'
 
     @override
     def format_binary_expression(self, n: BinaryExpression, /) -> str:
+        # todo properly convert operator to string
         return f'{self.format(n.op_l)} {n.operator} {self.format(n.op_r)}'
 
     @override
@@ -179,8 +196,19 @@ class GalaxyFormatter(AbstractFormatter):
 
     @override
     def format_terminated_evaluation(self, n: TerminatedEvaluation, /) -> str:
+        return f'{self.rules.indent * n.scope_level}{self.format(n.value)};'
+
+    @override
+    def format_break_continue(self, n: BreakContinue, /) -> str:
+        return f'{self.rules.indent * n.scope_level}{n.keyword};'
+
+    @override
+    def format_return(self, n: Return, /) -> str:
         indent = self.rules.indent * n.scope_level
-        return f'{indent}{self.format(n.value)};'
+        if n.value:
+            return f'{indent}return {self.format(n.value)};'
+
+        return f'{indent}return{' ' if self.rules.space_after_return_with_no_value else ''};'
 
     @override
     def format_scope(self, n: AnyScope, /) -> str:
@@ -217,7 +245,7 @@ class GalaxyFormatter(AbstractFormatter):
     @override
     def format_if(self, n: If, /) -> str:
         indent = self.rules.indent * n.scope_level
-        space = self._get_space_before_nested_statement(n.then_statement)
+        space = self._space_before_curly
         return f'{indent}if ({self.format(n.condition)}){space}{self.format(n.then_statement)}'
 
     @override
@@ -226,7 +254,7 @@ class GalaxyFormatter(AbstractFormatter):
         space_before_else = f'\n{indent}' if self.rules.else_on_new_line else ' '
         else_ifs = space_before_else.join(
             f'else if ({self.format(st.condition)})'
-            f'{self._get_space_before_nested_statement(st.then_statement)}'
+            f'{self._space_before_curly}'
             f'{self.format(st.then_statement)}'
             for st in n.else_if_statements
             )
@@ -236,7 +264,7 @@ class GalaxyFormatter(AbstractFormatter):
         if n.else_statement:
             else_st = (
                 f'{space_before_else}else'
-                f'{self._get_space_before_nested_statement(n.else_statement)}'
+                f'{self._space_before_curly}'
                 f'{self.format(n.else_statement)}'
             )
         else:
@@ -244,7 +272,7 @@ class GalaxyFormatter(AbstractFormatter):
 
         return (
             f'{indent}if ({self.format(n.condition)})'
-            f'{self._get_space_before_nested_statement(n.then_statement)}'
+            f'{self._space_before_curly}'
             f'{self.format(n.then_statement)}'
             f'{else_ifs}{else_st}'
         )
@@ -252,13 +280,9 @@ class GalaxyFormatter(AbstractFormatter):
     @override
     def format_while(self, n: While, /) -> str:
         indent = self.rules.indent * n.scope_level
-        space = self._get_space_before_nested_statement(n.statement)
+        space = self._space_before_curly
         if n.at_least_once:
-            if self.rules.while_on_new_line or not isinstance(n.statement, Scope):
-                space_before_while = f'\n{indent}'
-            else:
-                space_before_while = ' '
-
+            space_before_while = f'\n{indent}' if self.rules.while_on_new_line else ' '
             return (
                 f'{indent}do{space}'
                 f'{self.format(n.statement)}'
@@ -276,39 +300,25 @@ class GalaxyFormatter(AbstractFormatter):
             f'{self.format(n.condition)};'
             f'{'' if n.iter_clause is Empty else ' '}'
             f'{self.format(n.iter_clause)}'
-            f'){self._get_space_before_nested_statement(n.statement)}'
+            f'){self._space_before_curly}'
             f'{self.format(n.statement)}'
         )
 
     @override
-    def format_break_continue(self, n: BreakContinue, /) -> str:
-        return f'{self.rules.indent * n.scope_level}{n.keyword};'
-
-    @override
-    def format_return(self, n: Return, /) -> str:
-        indent = self.rules.indent * n.scope_level
-        if n.value:
-            return f'{indent}return {self.format(n.value)};'
-
-        return f'{indent}return{' ' if self.rules.space_after_return_with_no_value else ''};'
-
-    @override
     def format_parameter(self, n: Parameter, /) -> str:
-        return f'{n.type_name} {n.identifier}'
+        return f'{self.format(n.type)} {n.identifier}'
 
     @override
     def format_function(self, n: Function, /) -> str:
-        if n.scope:
-            if self.rules.opening_curly_on_new_line:
-                scope = f'\n{self.format_scope(n.scope)}'
-            else:
-                scope = f' {self.format_scope(n.scope)}'
+        if n.has_body:
+            scope = f'{self._space_before_curly}{self.format_scope(n.scope)}'
         else:
             scope = ';'
 
         return (
+            f'{'static ' if n.is_static else ''}'
             f'{'native ' if n.is_native else ''}'
-            f'{n.return_type} {n.identifier}'
+            f'{self.format(n.return_type)} {n.identifier}'
             f'{' ' if self.rules.space_after_function_name_in_declaration else ''}'
             f'({', '.join(map(self.format_parameter, n.parameters))}){scope}'
         )
@@ -319,18 +329,20 @@ class GalaxyFormatter(AbstractFormatter):
 
     @override
     def format_struct_member(self, n: StructMember, /) -> str:
-        return f'{self.rules.indent * n.scope_level}{self.format(n.value)};'
+        return f'{self.rules.indent * n.scope_level}{self.format(n.type)} {n.identifier};'
 
     @override
     def format_struct(self, n: Struct, /) -> str:
-        space = '\n' if self.rules.opening_curly_on_new_line else ' '
-        return f'struct {n.identifier}{space}{self.format_scope(n.scope)};'
+        return f'struct {n.identifier}{self._space_before_curly}{self.format_scope(n.scope)};'
 
-    def _get_space_before_nested_statement(self, n: Statement, /) -> str:
-        if isinstance(n, Scope):
-            if self.rules.opening_curly_on_new_line:
-                return '\n'
+    @override
+    def format_struct_instance_type(self, t: StructInstanceType, /) -> str:
+        return t.literal_name
 
-            return ' '
+    @override
+    def format_type_definition(self, n: TypeDefinition, /) -> str:
+        return f'typedef {self.format(n.aliased_type)} {n.identifier};'
 
-        return '\n'
+    @override
+    def format_aliased_type(self, t: AliasedType, /) -> str:
+        return t.identifier
