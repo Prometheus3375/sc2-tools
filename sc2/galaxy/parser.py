@@ -257,7 +257,7 @@ class Parser:
         """
         identifier = node.identifier
         if identifier in BUILTIN_TYPES:
-            self.log_error(f'Builtin type {identifier!r} cannot be used as identifier', node.loc)
+            self.log_error(f'Builtin type {identifier} cannot be used as identifier', node.loc)
 
         scope_level = node.scope_level
         present = self.get_identifiable(identifier)
@@ -336,7 +336,7 @@ class Parser:
 
         idf = self.get_identifiable(name)
         if idf is None:
-            msg = f'Unknown type {name!r}'
+            msg = f'Unknown type {name}'
         elif (idf_type := idf.as_type) is None:
             msg = f'Identifier {name!r} cannot be used as a type'
         else:
@@ -369,13 +369,13 @@ class Parser:
         name, loc = self.production_value_loc(p, index)
         type_ = self.get_type(name, loc)
         if declarable and not type_.is_declarable:
-            self.log_error(f'Type {name!r} cannot be used in declarations', loc)
+            self.log_error(f'Type {name} cannot be used in declarations', loc)
 
         if assignable and not type_.is_assignable:
-            self.log_error(f'Type {name!r} cannot be used in assignments and parameters', loc)
+            self.log_error(f'Type {name} cannot be used in assignments and parameters', loc)
 
         if returnable and not type_.is_returnable:
-            self.log_error(f'Type {name!r} cannot be used as a return type', loc)
+            self.log_error(f'Type {name} cannot be used as a return type', loc)
 
         return type_, loc
 
@@ -753,7 +753,7 @@ class Parser:
             is_const = False
             idf = None
             self.log_error(
-                f'Builtin type {identifier!r} cannot be '
+                f'Builtin type {identifier} cannot be '
                 f'an assignee or an expression',
                 loc,
                 )
