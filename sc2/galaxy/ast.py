@@ -699,9 +699,9 @@ class Function(Identifiable):
         Returns ``True`` if this function has the same signature as the other function
         and ``False`` otherwise.
 
-        A signature includes function parameters and its return type.
+        A signature includes it return type and a sequence of parameter types.
         """
-        return self.return_type == other.return_type and self.parameters == other.parameters
+        return self.type == other.type
 
 
 @final
