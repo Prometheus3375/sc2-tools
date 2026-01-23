@@ -809,7 +809,7 @@ class StructInstanceType(ExpressionType):
         self._identifier = struct.identifier
 
     @property
-    def identifier(self, /) -> str:
+    def literal_name(self, /) -> str:
         return self._identifier
 
     dimensions: Final[int] = 0

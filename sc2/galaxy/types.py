@@ -144,7 +144,7 @@ class ExpressionType(Type, metaclass=ABCMeta):
 
     @property
     @abstractmethod
-    def identifier(self, /) -> str:
+    def literal_name(self, /) -> str:
         """
         String representation of this type.
         """
@@ -167,7 +167,7 @@ class SpecialType(ExpressionType):
         self._name = name
 
     @property
-    def identifier(self, /) -> str:
+    def literal_name(self, /) -> str:
         return self._name
 
     dimensions: Final[int] = 0
@@ -220,7 +220,7 @@ class BuiltinType(ExpressionType):
             raise ValueError(f'{BuiltinType.__name__} named as {name!r} is already defined')
 
     @property
-    def identifier(self, /) -> str:
+    def literal_name(self, /) -> str:
         return self._name
 
     dimensions: Final[int] = 0
@@ -318,7 +318,7 @@ class FunctionReferenceType(ExpressionType):
         return self._parameter_types
 
     @property
-    def identifier(self, /) -> str:
+    def literal_name(self, /) -> str:
         return f'funcref<{self._func_name}>'
 
     dimensions: Final[int] = 0

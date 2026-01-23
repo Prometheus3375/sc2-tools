@@ -856,7 +856,7 @@ class Parser:
                     is_const = False
                     self.log_error(
                         f'Identifier {identifier!r} is not a member of struct '
-                        f'{parent_type.identifier!r}',
+                        f'{parent_type.literal_name}',
                         loc,
                         )
 
@@ -878,7 +878,7 @@ class Parser:
                 if parent_type is not TypeAny:
                     self.log_error(
                         f'Only struct instances can access members, '
-                        f'got identifier of type {parent_type.identifier}',
+                        f'got identifier of type {parent_type.literal_name}',
                         self.symbol_loc(previous_symbol),
                         )
 
