@@ -9,6 +9,7 @@ __all__ = (
     'BUILTIN_TYPES',
     'BuiltinType',
     'UnknownType',
+    'FunctionReferenceType',
     'TypeVoid',
     'TypeAbilCmd',
     'TypeActor',
@@ -54,6 +55,7 @@ __all__ = (
     )
 
 from abc import ABCMeta, abstractmethod
+from collections.abc import Iterable
 from typing import Any, Final, final
 
 
@@ -273,6 +275,49 @@ class UnknownType(Type):
 
     def __hash__(self, /) -> int:
         return hash(self._name)
+
+
+@final
+class FunctionReferenceType(ExpressionType):
+    """
+    Type for functions.
+    """
+    __slots__ = '_func_name', '_return_type', '_parameter_types', '_hash'
+
+    def __init__(
+            self,
+            function_name: str,
+            /,
+            return_type: Type = TypeAny,
+            parameter_types: Iterable[Type] = (),
+            ) -> None:
+        self._func_name = function_name
+        self._return_type = return_type
+        self._parameter_types = tuple(parameter_types)
+        self._hash = hash((self._return_type, self._parameter_types))
+
+    @property
+    def identifier(self, /) -> str:
+        return f'funcref<{self._func_name}>'
+
+    dimensions: Final[int] = 0
+    is_declarable: Final[bool] = True
+    is_assignable: Final[bool] = True
+    is_nullable: Final[bool] = True
+    is_returnable: Final[bool] = True
+
+    def __eq__(self, other: Any, /) -> bool:
+        if isinstance(other, FunctionReferenceType):
+            # All types must be strictly the same, byte and int are different!
+            return (
+                    self._return_type == other._return_type
+                    and self._parameter_types == other._parameter_types
+            )
+
+        return NotImplemented
+
+    def __hash__(self, /) -> int:
+        return self._hash
 
 
 # https://sc2mapster.fandom.com/wiki/Types/Byte

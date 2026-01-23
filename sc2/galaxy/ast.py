@@ -42,7 +42,6 @@ __all__ = (
     'Return',
     'Parameter',
     'Function',
-    'FunctionReference',
     'FunctionCall',
     'StructMember',
     'Struct',
@@ -652,7 +651,7 @@ class Function(Identifiable):
     is_native: bool = field(default=False, kw_only=True)
 
     # Meta fields
-    _type_obj: FunctionReference | None = field(
+    _type_obj: FunctionReferenceType | None = field(
         default=None,
         init=False,
         repr=False,
@@ -664,7 +663,11 @@ class Function(Identifiable):
 
     def type(self, /) -> Type:
         if self._type_obj is None:
-            self._type_obj = FunctionReference(self)
+            self._type_obj = FunctionReferenceType(
+                self.identifier,
+                self.return_type,
+                (p.type for p in self.parameters),
+                )
 
         return self._type_obj
 
@@ -699,46 +702,6 @@ class Function(Identifiable):
         A signature includes function parameters and its return type.
         """
         return self.return_type == other.return_type and self.parameters == other.parameters
-
-
-@final
-class FunctionReference(ExpressionType):
-    """
-    Type for functions.
-    """
-    __slots__ = '_function', '_return_type', '_parameters', '_hash'
-
-    def __init__(self, function: Function, /) -> None:
-        self._function = function
-        # Copy return type and parameters for stable hashing.
-        # The original function should not mutate them,
-        # but extra cautiousness doesn't hurt.
-        self._return_type = function.return_type
-        self._parameters = tuple((p.type, p.identifier) for p in function.parameters)
-        self._hash = hash((self._return_type, self._parameters))
-
-    @property
-    def identifier(self, /) -> str:
-        return f'funcref<{self._function.identifier}>'
-
-    dimensions: Final[int] = 0
-    is_declarable: Final[bool] = True
-    is_assignable: Final[bool] = True
-    is_nullable: Final[bool] = True
-    is_returnable: Final[bool] = True
-
-    def __eq__(self, other: Any, /) -> bool:
-        if isinstance(other, FunctionReference):
-            # Return type must be strictly the same, byte and int are different!
-            return (
-                    self._return_type == other._return_type
-                    and self._parameters == other._parameters
-            )
-
-        return NotImplemented
-
-    def __hash__(self, /) -> int:
-        return self._hash
 
 
 @final
