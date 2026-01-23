@@ -135,6 +135,22 @@ class Identifiable(Node, metaclass=ABCMeta):
         """
         raise NotImplementedError
 
+    def __init_subclass__(cls, /) -> None:
+        chars = []
+        for char in cls.__name__:
+            if char.isupper():
+                chars.append(' ')
+                char = char.lower()
+
+            chars.append(char)
+
+        cls.class_name = ''.join(chars).strip()
+
+    class_name: ClassVar[str]
+    """
+    Name of this class as a phrase.
+    """
+
     loc: Loc = field(repr=False, compare=False, kw_only=True)
     """
     Location of this identifiable.
