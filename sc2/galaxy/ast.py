@@ -327,6 +327,7 @@ class Variable(Identifiable):
     identifier: str = field()
     value: Expression | None = None
     is_const: bool = field(default=False, kw_only=True)
+    is_static: bool = field(default=False, kw_only=True)
 
     # Meta fields
     scope_level: int = field(repr=False, compare=False, kw_only=True)
@@ -669,6 +670,7 @@ class Function(Identifiable):
     parameters: list[Parameter]
     scope: FunctionScope | None = None
     is_native: bool = field(default=False, kw_only=True)
+    is_static: bool = field(default=False, kw_only=True)
 
     # Meta fields
     _type_obj: FunctionReferenceType | None = field(

@@ -175,6 +175,7 @@ class Parser:
         self.global_namespace: Namespace = {}
         self.local_namespace: Namespace = {}
         self.unknown_types: dict[str, UnknownType] = {}
+        self.static_identifiers: set[str] = set()
 
     # Required for proper lexer and yacc creation.
     def __dir__(self, /) -> Iterator[str]:
@@ -267,8 +268,8 @@ class Parser:
         """
         Adds the given identifiable to the namespace of its scope level.
         If there is an identifiable with the same name,
-        according to a complicated logic
-        either updates the namespace or emits an error.
+        either updates the namespace or emits an error
+        according to the sophisticated logic.
 
         Returns ``True`` on successful namespace update and ``False`` otherwise.
         """
@@ -519,6 +520,7 @@ class Parser:
         'native':   'NATIVE',
         'typedef':  'TYPEDEF',
         'funcref':  'FUNCREF',
+        'static':   'STATIC',
         }
 
     simple_tokens = {v: k for k, v in keywords.items()}
@@ -678,8 +680,10 @@ class Parser:
     def p_union_reduce(self, p: YaccProduction, /) -> None:
         """
         global_statement : include
+                         | static_global
                          | variable
                          | function
+                         | native
                          | struct
                          | type_definition
         expression : literal
@@ -708,6 +712,20 @@ class Parser:
         include : INCLUDE STRING
         """
         p[0] = Include(p[2])
+
+    def p_static_global(self, p: YaccProduction, /) -> None:
+        """
+        static_global : STATIC function
+        static_global : STATIC variable
+        """
+        # Natives cannot be static.
+        # If any function declaration is marked as static,
+        # all its declarations are considered as static.
+        func_or_var: Function | Variable = p[2]
+        func_or_var.is_static = True
+        func_or_var.loc = self.prod_loc(p)
+        self.static_identifiers.add(func_or_var.identifier)
+        p[0] = func_or_var
 
     def p_index(self, p: YaccProduction, /) -> None:
         """
@@ -1198,7 +1216,7 @@ class Parser:
     # No native returns function reference.
     def p_native(self, p: YaccProduction, /) -> None:
         """
-        function : NATIVE NAME NAME parameters SEMI
+        native : NATIVE NAME NAME parameters SEMI
         """
         self._declare_function(
             p,
