@@ -41,6 +41,7 @@ __all__ = (
     'BreakContinue',
     'Return',
     'Parameter',
+    'FunctionScope',
     'Function',
     'FunctionCall',
     'StructMember',
@@ -638,6 +639,9 @@ class Parameter(Identifiable):
     as_type: ClassVar[None] = None
 
 
+type FunctionScope = ScopeWithNamespace[Variable | Statement, Parameter | Variable]
+
+
 @final
 @dataclass(slots=True)
 class Function(Identifiable):
@@ -647,7 +651,7 @@ class Function(Identifiable):
     return_type: Type
     identifier: str = field()
     parameters: list[Parameter]
-    scope: ScopeWithNamespace[Variable | Statement, Parameter | Variable] | None = None
+    scope: FunctionScope | None = None
     is_native: bool = field(default=False, kw_only=True)
 
     # Meta fields
@@ -672,6 +676,13 @@ class Function(Identifiable):
         return self._type_obj
 
     @property
+    def has_no_body(self, /) -> bool:
+        """
+        Whether this declaration does not have a body.
+        """
+        return self.scope is None
+
+    @property
     def has_body(self, /) -> bool:
         """
         Whether this declaration has a body.
@@ -682,8 +693,9 @@ class Function(Identifiable):
     def is_header(self, /) -> bool:
         """
         Whether this declaration is just a header.
+        Native functions are not considered as headers.
         """
-        return self.scope is None
+        return self.scope is None and not self.is_native
 
     @property
     def namespace(self, /) -> NamespaceI[Parameter | Variable] | None:
