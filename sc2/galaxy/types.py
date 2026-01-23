@@ -297,6 +297,27 @@ class FunctionReferenceType(ExpressionType):
         self._hash = hash((self._return_type, self._parameter_types))
 
     @property
+    def function_name(self, /) -> Type:
+        """
+        Name of the function that is referenced.
+        """
+        return self._return_type
+
+    @property
+    def return_type(self, /) -> Type:
+        """
+        Return type of this reference.
+        """
+        return self._return_type
+
+    @property
+    def parameter_types(self, /) -> tuple[Type, ...]:
+        """
+        Parameter types of this reference.
+        """
+        return self._parameter_types
+
+    @property
     def identifier(self, /) -> str:
         return f'funcref<{self._func_name}>'
 
