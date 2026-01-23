@@ -632,8 +632,8 @@ class Parser:
         """
         global_statements : empty
         variables : empty
-        final_def_arguments : LP RP
-        final_call_arguments : LP RP
+        parameters : LP RP
+        arguments : LP RP
         """
         p[0] = []
 
@@ -641,8 +641,8 @@ class Parser:
         """
         statements : statement
         indexes : index
-        def_arguments : parameter
-        call_arguments : expression
+        parameter_list : parameter
+        argument_list : expression
         struct_members : struct_member
         """
         p[0] = [p[1]]
@@ -661,8 +661,8 @@ class Parser:
 
     def p_arguments_append(self, p: YaccProduction, /) -> None:
         """
-        def_arguments : def_arguments COMMA parameter
-        call_arguments : call_arguments COMMA expression
+        parameter_list : parameter_list COMMA parameter
+        argument_list : argument_list COMMA expression
         """
         li: list = p[1]
         li.append(p[3])
@@ -670,8 +670,8 @@ class Parser:
 
     def p_arguments_final(self, p: YaccProduction, /) -> None:
         """
-        final_def_arguments : LP def_arguments RP
-        final_call_arguments : LP call_arguments RP
+        parameters : LP parameter_list RP
+        arguments : LP argument_list RP
         """
         p[0] = p[2]
 
@@ -1198,7 +1198,7 @@ class Parser:
     # No native returns function reference.
     def p_native(self, p: YaccProduction, /) -> None:
         """
-        function : NATIVE NAME NAME final_def_arguments SEMI
+        function : NATIVE NAME NAME parameters SEMI
         """
         self._declare_function(
             p,
@@ -1210,8 +1210,8 @@ class Parser:
 
     def p_function_header(self, p: YaccProduction, /) -> None:
         """
-        function : NAME NAME final_def_arguments SEMI
-        function : function_reference NAME final_def_arguments SEMI
+        function : NAME NAME parameters SEMI
+        function : function_reference NAME parameters SEMI
         """
         self._declare_function(
             p,
@@ -1222,8 +1222,8 @@ class Parser:
 
     def p_function(self, p: YaccProduction, /) -> None:
         """
-        function : NAME NAME final_def_arguments func_scope
-        function : function_reference NAME final_def_arguments func_scope
+        function : NAME NAME parameters func_scope
+        function : function_reference NAME parameters func_scope
         """
         self._declare_function(
             p,
@@ -1235,7 +1235,7 @@ class Parser:
 
     def p_function_call(self, p: YaccProduction, /) -> None:
         """
-        function_call : NAME final_call_arguments
+        function_call : NAME arguments
         """
         identifier, loc = self.prod_value_loc(p, 1)
         arguments: list[Expression] = p[2]
