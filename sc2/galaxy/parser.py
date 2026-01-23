@@ -92,7 +92,6 @@ class Parser:
             /,
             *,
             debug: bool = False,
-            tracking: bool = False,
             ) -> GlobalStatements:
         """
         Parses the given code and returns the resulting abstract syntax tree.
@@ -100,19 +99,16 @@ class Parser:
         :param debug: Whether to debug the parsing process
           at the cost of greatly reduced parsing speed.
           Defaults to ``False``.
-        :param tracking:
-          Whether to track positional information for grammar symbols.
-          It is already being tracked for tokens.
-          Defaults to ``False``.
         """
+        # This parser requires tracking for grammar symbols.
+        # It doesn't increase the parsing time that much (unlike debugging).
+        # More about it in the link below.
+        # https://ply.readthedocs.io/en/latest/ply.html#line-number-and-position-tracking
+
         if debug:
-            return self._parser.parsedebug(text, self._lexer, debug=yacc_logger, tracking=tracking)
+            return self._parser.parsedebug(text, self._lexer, debug=yacc_logger, tracking=True)
 
-        if tracking:
-            # https://ply.readthedocs.io/en/latest/ply.html#line-number-and-position-tracking
-            return self._parser.parseopt(text, self._lexer, debug=False, tracking=True)
-
-        return self._parser.parseopt_notrack(text, self._lexer)
+        return self._parser.parseopt(text, self._lexer, debug=False, tracking=True)
 
     def __init__(self, /, *, debug_lex: bool = False, debug_yacc: bool = True) -> None:
         for k, v in self.simple_tokens.items():
@@ -392,7 +388,7 @@ class Parser:
         """
         return self.make_loc(symbol.lineno, symbol.lexpos)
 
-    def production_value_loc(self, p: YaccProduction, index: int, /) -> tuple[str, Loc]:
+    def production_value_loc(self, p: YaccProduction, index: int, /) -> tuple[Any, Loc]:
         """
         Get value and location of the symbol at the given index of the given production.
         """
