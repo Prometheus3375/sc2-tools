@@ -274,9 +274,9 @@ class ArrayType(Type):
         """
         return self._indexes
 
-    @property
-    def identifier(self, /) -> str:
-        return self._base_type.identifier + '[]' * len(self._indexes)
+    # @property
+    # def identifier(self, /) -> str:
+    #     return self._base_type.identifier + '[]' * len(self._indexes)
 
     @property
     def dimensions(self, /) -> int:
@@ -891,6 +891,9 @@ class AliasedType(Type):
 
     @property
     def identifier(self, /) -> str:
+        """
+        Identifier of the connected type definition.
+        """
         return self._typedef.identifier
 
     @property

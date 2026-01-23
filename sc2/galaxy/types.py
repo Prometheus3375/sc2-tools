@@ -65,14 +65,6 @@ class Type(metaclass=ABCMeta):
 
     @property
     @abstractmethod
-    def identifier(self, /) -> str:
-        """
-        String representation of this type.
-        """
-        raise NotImplementedError
-
-    @property
-    @abstractmethod
     def dimensions(self, /) -> int:
         """
         Number of dimensions of this type.
@@ -147,6 +139,14 @@ class ExpressionType(Type, metaclass=ABCMeta):
     Base class for types that can represent results of expressions.
     """
     __slots__ = ()
+
+    @property
+    @abstractmethod
+    def identifier(self, /) -> str:
+        """
+        String representation of this type.
+        """
+        raise NotImplementedError
 
     @property
     @final
@@ -255,7 +255,10 @@ class UnknownType(Type):
         self._name = name
 
     @property
-    def identifier(self, /) -> str:
+    def name(self, /) -> str:
+        """
+        Name of this type.
+        """
         return self._name
 
     dimensions: Final[int] = 0
