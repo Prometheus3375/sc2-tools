@@ -353,7 +353,7 @@ class Parser:
                     return False
 
         self.log_error(
-            f'Redeclaration of {present.__class__.__name__} {identifier!r} '
+            f'Redeclaration of {present.class_name} {identifier!r} '
             f'declared at {present.loc}',
             node.loc,
             )
@@ -361,8 +361,7 @@ class Parser:
 
     def get_identifiable(self, name: str, /) -> Identifiable | None:
         """
-        Returns the declaration of the given identifier
-        or ``None`` if it was not declared.
+        Returns the declaration of the given identifier or ``None`` if it was not declared.
         """
         node = self.local_namespace.get(name)
         if node is None:
