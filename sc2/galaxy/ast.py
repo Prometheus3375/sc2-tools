@@ -258,7 +258,7 @@ def is_indexes(a: Any, /) -> TypeIs[Indexes]:
 @final
 class ArrayType(Type):
     """
-    Some type with several dimensions.
+    A type with several dimensions.
     """
     __slots__ = '_base_type', '_indexes', '_hash'
 
@@ -802,7 +802,7 @@ class Struct(Identifiable):
 @final
 class StructInstanceType(ExpressionType):
     """
-    Type for struct instances.
+    A type for struct instances.
     """
     __slots__ = '_struct', '_identifier'
 

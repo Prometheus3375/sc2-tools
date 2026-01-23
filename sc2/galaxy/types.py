@@ -280,7 +280,7 @@ class UnknownType(Type):
 @final
 class FunctionReferenceType(ExpressionType):
     """
-    Type for functions.
+    A type for functions.
     """
     __slots__ = '_func_name', '_return_type', '_parameter_types', '_hash'
 
