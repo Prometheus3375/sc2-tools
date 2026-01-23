@@ -707,7 +707,7 @@ class Parser:
             self.log_error(f'Unknown identifier {identifier!r}', loc)
             p[0] = FunctionReferenceType(identifier)
         elif isinstance(idf, Function):
-            p[0] = idf.type()
+            p[0] = idf.type
         else:
             self.log_error(f'Identifier {identifier!r} is not callable', loc)
             p[0] = FunctionReferenceType(identifier)

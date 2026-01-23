@@ -665,6 +665,7 @@ class Function(Identifiable):
     scope_level: ClassVar[int] = GLOBAL_NAMESPACE_SL
     as_type: ClassVar[None] = None
 
+    @property
     def type(self, /) -> Type:
         if self._type_obj is None:
             self._type_obj = FunctionReferenceType(
