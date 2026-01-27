@@ -161,8 +161,7 @@ class GalaxyFormatter(AbstractFormatter):
 
     @override
     def format_assignment(self, n: Assignment, /) -> str:
-        # todo properly convert operator to string
-        return f'{self.format(n.assignee)} {n.operator} {self.format(n.value)}'
+        return f'{self.format(n.assignee)} {n.operator.literal} {self.format(n.value)}'
 
     @override
     def format_identifier(self, n: Identifier, /) -> str:
@@ -178,13 +177,11 @@ class GalaxyFormatter(AbstractFormatter):
 
     @override
     def format_unary_expression(self, n: UnaryExpression, /) -> str:
-        # todo properly convert operator to string
-        return f'{n.operator}{self.format(n.expression)}'
+        return f'{n.operator.literal}{self.format(n.expression)}'
 
     @override
     def format_binary_expression(self, n: BinaryExpression, /) -> str:
-        # todo properly convert operator to string
-        return f'{self.format(n.op_l)} {n.operator} {self.format(n.op_r)}'
+        return f'{self.format(n.op_l)} {n.operator.literal} {self.format(n.op_r)}'
 
     @override
     def format_p_expression(self, n: PExpression, /) -> str:
