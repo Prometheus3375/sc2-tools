@@ -327,7 +327,13 @@ def init_operators() -> None:
                 or (
                         t_left not in no_equality_support
                         and t_right not in no_equality_support
-                        and (t_left is TypeAny or t_right is TypeAny or t_left == t_right)
+                        and (
+                                t_left is TypeAny
+                                or t_right is TypeAny
+                                or t_left == t_right
+                                or t_left.is_nullable and t_right is TypeNull
+                                or t_left is TypeNull and t_right.is_nullable
+                        )
                 )
         )
 
