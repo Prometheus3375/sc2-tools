@@ -66,6 +66,7 @@ from inspect import signature
 from typing import Any, ClassVar, Final, NamedTuple, Self, TypeAliasType, TypeIs, Union, final
 
 from common.functions import iterate_over_all_subclasses
+from .operators import Operator
 from .types import *
 
 
@@ -352,7 +353,7 @@ class Assignment(Node):
     An assignment.
     """
     assignee: Assignable
-    operator: str
+    operator: Operator
     value: Expression
 
 
@@ -462,12 +463,11 @@ class UnaryExpression(Expression):
     """
     An expression with unary operator.
     """
-    operator: str
+    operator: Operator
     expression: Expression
 
-    @property
-    def type(self, /) -> ExpressionType:
-        return self.expression.type
+    # Meta fields
+    type: ExpressionType = field(repr=False, compare=False, kw_only=True)
 
     @property
     def is_const(self, /) -> bool:
@@ -481,14 +481,11 @@ class BinaryExpression(Expression):
     An expression with binary operator.
     """
     op_l: Expression
-    operator: str
+    operator: Operator
     op_r: Expression
 
     # Meta fields
-    # todo make type as field(repr=False, compare=False, kw_only=True)
-    @property
-    def type(self, /) -> ExpressionType:
-        return TypeAny
+    type: ExpressionType = field(repr=False, compare=False, kw_only=True)
 
     @property
     def is_const(self, /) -> bool:
