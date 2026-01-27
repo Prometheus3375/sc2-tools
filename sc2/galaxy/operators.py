@@ -67,7 +67,7 @@ def _apply_comparison(t_left: ExpressionType, t_right: ExpressionType, /) -> Exp
     return TypeBool
 
 
-def _apply_assignment(assignee: ExpressionType, assigner: ExpressionType, /) -> ExpressionType:
+def _apply_assignment(assignee: ExpressionType, value: ExpressionType, /) -> ExpressionType:
     return TypeVoid
 
 
@@ -263,8 +263,8 @@ def set_support_for_complex_assignment(
     Attribute :attr:`~Operator.apply_binary` of *operator_to_set*
     is always set to :func:`_apply_assignment`.
     """
-    def supports_assignment(assignee: ExpressionType, assigner: ExpressionType, /) -> bool:
-        type_result = associated_operator.apply_binary(assignee, assigner)
+    def supports_assignment(assignee: ExpressionType, value: ExpressionType, /) -> bool:
+        type_result = associated_operator.apply_binary(assignee, value)
         return OPERATOR_ASSIGN.supports_binary(assignee, type_result)
 
     operator_to_set.supports_binary = supports_assignment
@@ -349,11 +349,13 @@ def init_operators() -> None:
     numeric_assignments.update(combinations(reversed(numeric_types), 2))
     numeric_assignments.add((TypeByte, TypeInt))
 
-    def supports_assignment(assignee: ExpressionType, assigner: ExpressionType, /) -> bool:
+    def supports_assignment(assignee: ExpressionType, value: ExpressionType, /) -> bool:
         return (
-                assignee == assigner
-                or (assignee, assigner) in numeric_assignments
-                or assignee.is_nullable and assigner is TypeNull
+                assignee is TypeAny
+                or value is TypeAny
+                or assignee == value
+                or assignee.is_nullable and value is TypeNull
+                or (assignee, value) in numeric_assignments
         )
 
     OPERATOR_ASSIGN.supports_binary = supports_assignment
