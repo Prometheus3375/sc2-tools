@@ -12,16 +12,7 @@ from ply.yacc import YaccProduction, YaccSymbol, yacc
 
 from .ast import *
 from .operators import *
-from .types import (
-    BOUNDS_INT,
-    BUILTIN_TYPES,
-    FIXED_MAX,
-    FIXED_MIN,
-    FunctionReferenceType,
-    Type,
-    TypeAny,
-    UnknownType,
-    )
+from .types import *
 
 if TYPE_CHECKING:
     from dataclasses import dataclass
@@ -756,14 +747,29 @@ class Parser:
         registering it in the corresponding namespace
         and assigning it as the rule result.
         """
-        # todo if expression is given, it must be compatible with type
-        # todo if const is given, expression must be also const
         p[0] = v = Variable(
             **kwargs,
             scope_level=self.scope_level,
             loc=self.prod_loc(p),
             )
         self.add_identifiable(v)
+
+        if v.value is not None:
+            var_type = v.type.as_expression_type
+            val_type = v.value.type
+            if not OPERATOR_ASSIGN.supports_binary(var_type, val_type):
+                self.log_error(
+                    f'Variable {v.identifier} is declared with type {var_type.literal_name} '
+                    f'but its value has incompatible type {val_type.literal_name}',
+                    v.loc,
+                    )
+
+            if v.is_const and not v.value.is_const:
+                self.log_error(
+                    f'Variable {v.identifier!r} is declared as const '
+                    f'but its value is not const',
+                    v.loc,
+                    )
 
     def p_variable_scalar(self, p: YaccProduction, /) -> None:
         """
@@ -818,12 +824,49 @@ class Parser:
         assignment : assignable ASSIGN_SIMPLE expression
                    | assignable ASSIGN_OP expression
         """
-        # todo check that assignable is not const, has assignable type
-        #  and expression has a compatible type.
-        #  No need to check assignable for array as it was already done in p_assignable
-        # todo /=, *= Not Working Properly For Fixed
-        #  https://sc2mapster.fandom.com/wiki/Language_Overview#Types
-        p[0] = Assignment(p[1], p[2], p[3])
+        assignee: Assignable = p[1]
+        op = OPERATORS[p[2]]
+        value: Expression = p[3]
+        # No need to check assignable for array
+        # as it was already done in p_assignable.
+        loc = self.prod_loc(p, 2)
+        if assignee.is_const:
+            assert isinstance(assignee, Identifier)
+            self.log_error(
+                f'Identifier {assignee.identifier!r} is declared as const and cannot be assigned',
+                loc,
+                )
+
+        if not assignee.type.is_assignable:
+            self.log_error(
+                f'Assignee of type {assignee.type.literal_name} does not support assignments',
+                loc,
+                )
+
+        if not op.supports_binary(assignee.type, value.type):
+            self.log_error(
+                f'Assignee has type {assignee.type.literal_name} '
+                f'but the assigned value has incompatible type {value.type.literal_name}',
+                loc,
+                )
+
+        # Operators /= and *= do not properly work for fixed.
+        # https://sc2mapster.fandom.com/wiki/Language_Overview#Types
+        if assignee.type == TypeFixed and (op is OPERATOR_ASSIGN_MUL and op is OPERATOR_ASSIGN_DIV):
+            self.log_warning(
+                f'Assignment operator {op.literal!r} '
+                f'does not properly work for {TypeFixed.literal_name}',
+                loc,
+                )
+
+        elif assignee.type == TypeByte and value.type == TypeInt:
+            self.log_warning(
+                f'Assigning the value of type {TypeInt.literal_name} '
+                f'to the identifier of type {TypeByte.literal_name}',
+                loc,
+                )
+
+        p[0] = Assignment(assignee, op, value)
 
     def _verify_dimensions(
             self,
@@ -903,8 +946,12 @@ class Parser:
 
         else:
             idf = self.get_identifiable(identifier)
-            # todo if idf is a Function, add it set of functions that is called
-            #  such functions must have implementation
+            # todo If idf is a Function and this is the global scope,
+            #  the function must have implementation.
+            #  In the local scope add it set of functions that is called.
+            #  Once parsing is done, every function from that set must have implementation.
+            #  If idf is a Variable and this is the global scope,
+            #  this Variable must have value set.
             if idf is None:
                 type_ = TypeAny
                 is_const = False
@@ -1005,20 +1052,34 @@ class Parser:
         expression : L_NOT expression
                    | B_NOT expression
         """
-        p[0] = UnaryExpression(p[1], p[2])
+        op = OPERATORS[p[1]]
+        expression: Expression = p[2]
+        if not op.supports_unary(expression.type):
+            self.log_error(
+                f'Unary operator {op.literal!r} is not supported '
+                f'for type {expression.type.literal_name}',
+                self.prod_loc(p),
+                )
+
+        p[0] = UnaryExpression(op, expression, type=op.apply_unary(expression.type))
 
     def p_expression_unary_pm(self, p: YaccProduction, /) -> None:
         """
         expression : PLUS expression %prec UNARY
                    | MINUS expression %prec UNARY
         """
-        op = p[1]
+        op = OPERATORS[p[1]]
         ex: Expression = p[2]
-        if isinstance(ex, Literal) and ex.merge_unary(op):
+        if isinstance(ex, Literal) and ex.merge_unary(op.literal):
             p[0] = ex
         else:
-            # todo emit error if operation is not supported
-            p[0] = UnaryExpression(op, ex)
+            if not op.supports_unary(ex.type):
+                self.log_error(
+                    f'Unary operator {op.literal!r} does not support type {ex.type.literal_name}',
+                    self.prod_loc(p),
+                    )
+
+            p[0] = UnaryExpression(op, ex, type=op.apply_unary(ex.type))
 
     def p_expression_binary(self, p: YaccProduction, /) -> None:
         """
@@ -1041,8 +1102,22 @@ class Parser:
                    | expression L_AND expression
                    | expression L_OR expression
         """
-        # todo emit error if operation is not supported
-        p[0] = BinaryExpression(p[1], p[2], p[3])
+        ex_left: Expression = p[1]
+        op = OPERATORS[p[2]]
+        ex_right: Expression = p[3]
+        if not op.supports_binary(ex_left.type, ex_right.type):
+            self.log_error(
+                f'Binary operator {op.literal!r} is not supported between '
+                f'{ex_left.type.literal_name} and {ex_right.type.literal_name}',
+                self.prod_loc(p, 2),
+                )
+
+        p[0] = BinaryExpression(
+            ex_left,
+            op,
+            ex_right,
+            type=op.apply_binary(ex_left.type, ex_right.type),
+            )
 
     def p_expression_paren(self, p: YaccProduction, /) -> None:
         """
@@ -1209,7 +1284,7 @@ class Parser:
         # todo If there is body, then verify:
         #  Every branch has a return statement.
         #  Every return statement has compatible type
-        #  (check via assigning return type of expression to return type of the function).
+        #  (check via assigning type of expression to return type of the function).
         #  Break/continue are only inside loops.
         #  Potentially check the presence of return/break in infinite loops
         #  (infinite loops include for with empty condition).
@@ -1260,8 +1335,12 @@ class Parser:
         arguments: list[Expression] = p[2]
 
         idf = self.get_identifiable(identifier)
-        # todo if idf is a Function, add it set of functions that is called
-        #  such functions must have implementation
+        # todo If idf is a Function and this is the global scope,
+        #  the function must have implementation.
+        #  In the local scope add it set of functions that is called.
+        #  Once parsing is done, every function from that set must have implementation.
+        #  If idf is a Variable and this is the global scope,
+        #  this Variable must have value set.
         if idf is None:
             result_type = TypeAny
             self.log_error(f'Unknown identifier {identifier!r}', loc)
@@ -1282,11 +1361,15 @@ class Parser:
                     loc,
                     )
 
+            param_type: ExpressionType
             arg: Expression
-            required_type: Type
-            for i, (arg, required_type) in enumerate(zip(arguments, funcref.parameter_types), 1):
-                # todo verify that arg.type can be assigned to required_type
-                pass
+            for i, (param_type, arg) in enumerate(zip(funcref.parameter_types, arguments), 1):
+                if not OPERATOR_ASSIGN.supports_binary(param_type, arg.type):
+                    self.log_error(
+                        f'Parameter at position {i} has type {param_type.literal_name} '
+                        f'but argument of incompatible type {arg.type.literal_name} is given',
+                        loc,
+                        )
 
         else:
             result_type = TypeAny
