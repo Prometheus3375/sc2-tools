@@ -288,8 +288,8 @@ class FunctionReferenceType(ExpressionType):
             self,
             function_name: str,
             /,
-            return_type: Type = TypeAny,
-            parameter_types: Iterable[Type] = (),
+            return_type: ExpressionType = TypeAny,
+            parameter_types: Iterable[ExpressionType] = (),
             ) -> None:
         self._func_name = function_name
         self._return_type = return_type
@@ -304,14 +304,14 @@ class FunctionReferenceType(ExpressionType):
         return self._func_name
 
     @property
-    def return_type(self, /) -> Type:
+    def return_type(self, /) -> ExpressionType:
         """
         Return type of this reference.
         """
         return self._return_type
 
     @property
-    def parameter_types(self, /) -> tuple[Type, ...]:
+    def parameter_types(self, /) -> tuple[ExpressionType, ...]:
         """
         Parameter types of this reference.
         """

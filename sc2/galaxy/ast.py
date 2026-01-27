@@ -686,8 +686,8 @@ class Function(Identifiable):
         if self._type_obj is None:
             self._type_obj = FunctionReferenceType(
                 self.identifier,
-                self.return_type,
-                (p.type for p in self.parameters),
+                self.return_type.as_expression_type,
+                (p.type.as_expression_type for p in self.parameters),
                 )
 
         return self._type_obj
