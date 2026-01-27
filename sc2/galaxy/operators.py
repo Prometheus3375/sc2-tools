@@ -240,7 +240,7 @@ def set_binary_support_from_mapping(
     def supports_binary(t_left: ExpressionType, t_right: ExpressionType, /) -> bool:
         return (
                 (t_left in supported_left_types or t_left is TypeAny)
-                and (t_right in supported_right_types or t_left is TypeAny)
+                and (t_right in supported_right_types or t_right is TypeAny)
         )
 
     def apply_binary(t_left: ExpressionType, t_right: ExpressionType, /) -> ExpressionType:
