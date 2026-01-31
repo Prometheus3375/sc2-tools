@@ -1,4 +1,4 @@
-__all__ = 'parse_file',
+__all__ = 'parse_file', 'GalaxyParsingError'
 
 from collections import Counter, deque
 from collections.abc import Iterator
@@ -103,6 +103,12 @@ def parse_file(
         debug_parsing=debug_parsing,
         )
     return parser.parse_file(filepath)
+
+
+class GalaxyParsingError(Exception):
+    """
+    An error during parsing Galaxy script.
+    """
 
 
 class _VariableKwargs(TypedDict):
@@ -403,12 +409,14 @@ class Parser:
                 filepath = realpath(known_file, strict=True)
                 break
         else:
-            self.log_error(f'Cannot locate file {literal_string}', loc)
-            return Include(literal_string)
+            message = f'Cannot locate file {literal_string}'
+            self.log_critical(message, loc)
+            raise GalaxyParsingError(message)
 
         if filepath in self.pending_files:
-            self.log_error(f'Circular include reference for file {literal_string}', loc)
-            return Include(literal_string)
+            message = f'Circular include reference for file {literal_string}'
+            self.log_critical(message, loc)
+            raise GalaxyParsingError(message)
 
         ast = self.include_file(filepath)
         return Include(literal_string, file=filepath, ast=ast)
@@ -626,29 +634,30 @@ class Parser:
 
     def p_error(self, t: LexToken | None, /) -> None:
         if t is None:
+            message = 'EOF is reached'
             self.log_critical(
-                f'EOF is reached',
+                message,
                 self.make_loc(self._lexer.lineno, self._lexer.lexlen),
                 )
-            return
 
-        loc = self.symbol_loc(t)
-        self.log_critical(f'Unexpected {t.value!r} (token {t.type!r})', loc)
-        if logger.isEnabledFor(DEBUG):
-            last_states = self._parser.statestack[-3:]
-            last_symbols = ', '.join(
-                repr(s.type if isinstance(s, YaccSymbol) else s)
-                for s in self._parser.symstack[-3:]
-                )
-            n = len(last_states)
-            noun = 'state is' if n == 1 else f'{n} states are'
-            self.log_debug(
-                f'Last {noun} {last_states} with symbols [{last_symbols}] as results',
-                loc,
-                )
+        else:
+            loc = self.symbol_loc(t)
+            message = f'Unexpected {t.value!r} (token {t.type!r})'
+            self.log_critical(message, loc)
+            if logger.isEnabledFor(DEBUG):
+                last_states = self._parser.statestack[-3:]
+                last_symbols = ', '.join(
+                    repr(s.type if isinstance(s, YaccSymbol) else s)
+                    for s in self._parser.symstack[-3:]
+                    )
+                n = len(last_states)
+                noun = 'state is' if n == 1 else f'{n} states are'
+                self.log_debug(
+                    f'Last {noun} {last_states} with symbols [{last_symbols}] as results',
+                    loc,
+                    )
 
-        # todo stop parsing immediately
-        self._parser.errok()
+        raise GalaxyParsingError(message)
 
     # endregion
 
