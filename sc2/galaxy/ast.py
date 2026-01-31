@@ -249,8 +249,8 @@ class Include(Node):
     literal_string: str
 
     # Meta fields
-    file: str | None = field(default=None, repr=False, compare=False, kw_only=True)
-    ast: AST | None = field(default=None, repr=False, compare=False, kw_only=True)
+    file: str = field(repr=False, compare=False, kw_only=True)
+    ast: AST = field(repr=False, compare=False, kw_only=True)
 
 
 @final
