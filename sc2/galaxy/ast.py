@@ -1,4 +1,5 @@
 __all__ = (
+    'AST',
     'Loc',
     'Node',
     'GLOBAL_NAMESPACE_SL',
@@ -68,6 +69,16 @@ from typing import Any, ClassVar, Final, NamedTuple, Self, TypeAliasType, TypeIs
 from common.functions import iterate_over_all_subclasses
 from .operators import Operator
 from .types import *
+
+
+@dataclass(kw_only=True, slots=True)
+class AST:
+    """
+    An abstract syntax tree.
+    """
+    global_statements: GlobalStatements
+    namespace: Namespace
+    static_identifiers: set[str]
 
 
 class Loc(NamedTuple):
@@ -953,21 +964,27 @@ class AbstractFormatter(metaclass=ABCMeta):
         if not hasattr(cls, '__abstractmethods__'):
             cls.type2format = _make_type2format(cls)
 
-    def format(self, nt: Node | Type, /) -> str:
+    def format(self, obj: Any, /) -> str:
         """
-        Formats any node or type.
+        Formats any supported object.
         """
-        method = self.type2format.get(type(nt))
+        method = self.type2format.get(type(obj))
         if method:
-            return method(self, nt)
+            return method(self, obj)
 
-        if is_global_statements(nt):
-            return self.format_global_statements(nt)
+        if is_global_statements(obj):
+            return self.format_global_statements(obj)
 
-        if is_indexes(nt):
-            return self.format_indexes(nt)
+        if is_indexes(obj):
+            return self.format_indexes(obj)
 
-        raise TypeError(f'cannot format value of type {type(nt)}')
+        raise TypeError(f'cannot format value of type {type(obj)}')
+
+    def format_ast(self, a: AST, /) -> str:
+        """
+        Formats an abstract syntax tree.
+        """
+        return self.format_global_statements(a.global_statements)
 
     @abstractmethod
     def format_special_type(self, t: SpecialType, /) -> str:
