@@ -85,12 +85,12 @@ class Loc(NamedTuple):
     """
     Location in a text file.
     """
+    file: str
     line: int
     colon: int
-    # todo add filename
 
     def __str__(self, /) -> str:
-        return f'{self.line}:{self.colon}'
+        return f'"{self.file}":{self.line}:{self.colon}'
 
 
 class Node:
