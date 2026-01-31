@@ -86,11 +86,14 @@ class Loc(NamedTuple):
     Location in a text file.
     """
     file: str
-    line: int
-    colon: int
+    line: int = 0
+    colon: int = 0
 
     def __str__(self, /) -> str:
-        return f'"{self.file}":{self.line}:{self.colon}'
+        if self.line > 0:
+            return f'"{self.file}":{self.line}:{self.colon}'
+
+        return f'"{self.file}"'
 
 
 class Node:
