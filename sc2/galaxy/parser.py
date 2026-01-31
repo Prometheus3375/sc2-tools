@@ -1,15 +1,17 @@
-__all__ = 'parse_code',
+__all__ = 'parse_file',
 
 from collections import Counter, deque
 from collections.abc import Iterator
 from logging import CRITICAL, DEBUG, ERROR, INFO, WARNING, getLogger
-from os.path import dirname
+from os.path import dirname, realpath
+from pathlib import Path
 from typing import Any, NotRequired, TYPE_CHECKING, TypedDict, Unpack
 
 import ply
 from ply.lex import LexToken, Lexer, lex
 from ply.yacc import YaccProduction, YaccSymbol, yacc
 
+from common.types import AnyPath
 from .ast import *
 from .operators import *
 from .types import *
@@ -45,20 +47,31 @@ PARSER_DEBUG_FILE = 'parser_debug.txt'
 MODULE_PARSER_TABLES = 'parser_tables'
 
 
-def parse_code(
-        text: str,
+# todo Create a registry of parser messages.
+#  Every message has a template as t-string and an integer code.
+#  All logging functions will accept message objects instead of strings.
+#  Add configuration for suppressing messages based on their code.
+
+
+def parse_file(
+        filepath: AnyPath,
         /,
         *,
+        lookup_directories: list[AnyPath],
         debug_lex: bool = False,
         debug_yacc: bool = True,
         debug_parsing: bool = False,
-        ) -> GlobalStatements:
+        ) -> AST:
     """
-    Parses the given code and returns the resulting abstract syntax tree.
-    :param text: The code to parse.
-    :param debug_lex: Whether to debug :class:`Lexer` creation.
+    Parses the code inside the given file and returns the resulting abstract syntax tree.
+    :param filepath: Path to the file to parse.
+    :param lookup_directories: List of directories
+      where to search for files specified in include statements.
+      Every directory is searched recursively in the given order.
+      The directory of the given file is searched first.
+    :param debug_lex: Whether to debug creation of :class:`~ply.lex.Lexer`.
       Defaults to ``False``.
-    :param debug_yacc: Whether to debug :class:`LRParser` creation.
+    :param debug_yacc: Whether to debug creation of :class:`~ply.yacc.LRParser`.
       With this flag set the parser creates a text file with state descriptions
       and a helper module with tables.
       Defaults to ``True``.
@@ -66,9 +79,30 @@ def parse_code(
       at the cost of greatly reduced parsing speed.
       Defaults to ``False``.
     """
-    parser = Parser(debug_lex=debug_lex, debug_yacc=debug_yacc)
-    result = parser.parse(text, debug=debug_parsing)
-    return result
+    filepath = realpath(filepath, strict=True)
+    filepath_obj = Path(filepath)
+    this_file = filepath_obj.as_posix().lower()
+    filedir = filepath_obj.parent
+    dirs = {Path(realpath(p, strict=True)): None for p in lookup_directories}
+    dirs.pop(filedir, None)
+    # Include this file if its extensions is not .galaxy.
+    # Otherwise, it will be included when traversing its directory.
+    known_files: dict[str, None] = {} if this_file.endswith('.galaxy') else {this_file: None}
+    for directory in (filedir, *dirs):
+        # Sort files to make their order deterministic.
+        for file in sorted(directory.rglob('*.galaxy', case_sensitive=False)):
+            known_files[file.as_posix().lower()] = None
+
+    parser = Parser(
+        known_files=tuple(known_files),
+        pending_files=set(),
+        parsed_files={},
+        external_namespace={},
+        debug_lex=debug_lex,
+        debug_yacc=debug_yacc,
+        debug_parsing=debug_parsing,
+        )
+    return parser.parse_file(filepath)
 
 
 class _VariableKwargs(TypedDict):
@@ -98,45 +132,62 @@ class Parser:
     Stateful code parser for Galaxy script.
     """
     __slots__ = (
-        '__dict__',
         '_lexer',
         '_parser',
+        '_debug_parsing',
+        'file',
         'log_count',
         'scope_level',
+        'known_files',
+        'pending_files',
+        'parsed_files',
+        'external_namespace',
         'global_namespace',
+        'static_identifiers',
         'local_namespace',
         'unknown_types',
         )
 
-    def parse(
+    def __init__(
             self,
-            text: str,
             /,
             *,
-            debug: bool = False,
-            ) -> GlobalStatements:
+            known_files: tuple[str, ...],
+            pending_files: set[str],
+            parsed_files: dict[str, AST],
+            external_namespace: Namespace,
+            debug_lex: bool,
+            debug_yacc: bool,
+            debug_parsing: bool,
+            ) -> None:
         """
-        Parses the given code and returns the resulting abstract syntax tree.
-        :param text: The code to parse.
-        :param debug: Whether to debug the parsing process
+        :param known_files: List of files that is searched when include statement in encountered.
+        :param pending_files: List of files that are currently parsed.
+          It is used to detect circular include statements.
+        :param parsed_files: Files that were already parsed with their :class:`AST`.
+          It is used to skip files that are included several times.
+        :param external_namespace: Namespace with identifiers defined in files parsed before.
+        :param debug_lex: Whether to debug creation of :class:`~ply.lex.Lexer`.
+        :param debug_yacc: Whether to debug creation of :class:`~ply.yacc.LRParser`.
+        :param debug_parsing: Whether to debug the parsing process
           at the cost of greatly reduced parsing speed.
-          Defaults to ``False``.
+          This flag is also used by parsers created for include statements.
         """
-        # This parser requires tracking for grammar symbols.
-        # It doesn't increase the parsing time that much (unlike debugging).
-        # More about it in the link below.
-        # https://ply.readthedocs.io/en/latest/ply.html#line-number-and-position-tracking
-
-        if debug:
-            return self._parser.parsedebug(text, self._lexer, debug=yacc_logger, tracking=True)
-
-        return self._parser.parseopt(text, self._lexer, debug=False, tracking=True)
-
-    def __init__(self, /, *, debug_lex: bool = False, debug_yacc: bool = True) -> None:
-        for k, v in self.simple_tokens.items():
-            setattr(self, f't_{k}', v)
-
+        self.file = ''
         self.log_count = Counter()
+        self.scope_level = 0
+
+        self.known_files = known_files
+        self.pending_files: set[str] = pending_files
+        self.parsed_files: dict[str, AST] = parsed_files
+
+        self.external_namespace: Namespace = external_namespace
+        self.global_namespace: Namespace = {}
+        self.static_identifiers: set[str] = set()
+        self.local_namespace: Namespace = {}
+        self.unknown_types: dict[str, UnknownType] = {}
+
+        # region Lexer and yacc
         self._lexer = lex(
             module=self,
             debug=debug_lex,
@@ -162,12 +213,8 @@ class Parser:
             # debuglog=yacc_logger,
             errorlog=yacc_logger,
             )
-
-        self.scope_level = 0
-        self.global_namespace: Namespace = {}
-        self.local_namespace: Namespace = {}
-        self.unknown_types: dict[str, UnknownType] = {}
-        self.static_identifiers: set[str] = set()
+        self._debug_parsing = debug_parsing
+        # endregion
 
     # Required for proper lexer and yacc creation.
     def __dir__(self, /) -> Iterator[str]:
@@ -176,6 +223,92 @@ class Parser:
                 continue
 
             yield attr
+
+    def parse_file(self, filepath: str, /) -> AST:
+        """
+        Parses the given file and returns the resulting abstract syntax tree.
+
+        The given filepath must be canonical.
+        """
+        with open(filepath) as f:
+            text = f.read()
+
+        self.pending_files.add(filepath)
+        ast = self._parse(filepath, text)
+        self.pending_files.remove(filepath)
+        return ast
+
+    def parse_code(self, text: str, /) -> AST:
+        """
+        Parses the given code and returns the resulting abstract syntax tree.
+        """
+        return self._parse('<input>', text)
+
+    def _parse(self, file: str, text: str, /) -> AST:
+        self.file = file
+        logger.info(f'Parsing file "{file}"')
+
+        # This parser requires tracking for grammar symbols.
+        # It doesn't increase the parsing time that much (unlike debugging).
+        # More about it in the link below.
+        # https://ply.readthedocs.io/en/latest/ply.html#line-number-and-position-tracking
+        if self._debug_parsing:
+            result = self._parser.parsedebug(text, self._lexer, debug=yacc_logger, tracking=True)
+        else:
+            result = self._parser.parseopt(text, self._lexer, debug=False, tracking=True)
+
+        logger.info(
+            f'Parsed "{file}"; '
+            f'errors: {self.error_count}, '
+            f'warnings: {self.warning_count}'
+            )
+
+        return AST(
+            global_statements=result,
+            namespace=self.global_namespace,
+            static_identifiers=self.static_identifiers,
+            )
+
+    def include_file(self, filepath: str, /) -> AST:
+        """
+        If the given file was already parsed, returns its abstract syntax tree.
+        Otherwise, creates a separate parser to parse the given file,
+        adds its global namespace to the global namespace of this parser,
+        and returns the abstract syntax tree of the file.
+
+        The given filepath must be canonical.
+        """
+        ast = self.parsed_files.get(filepath)
+        # If the given file is inside parsed_files,
+        # its globals were already added to the global namespace.
+        if ast is None:
+            # Copy external namespace and add non-static globals to it.
+            # If a name is already present, do not overwrite.
+            # All redeclaration errors were already emitted.
+            external_namespace = self.external_namespace.copy()
+            for name in self.global_namespace:
+                if name not in self.static_identifiers:
+                    external_namespace.setdefault(name, self.global_namespace[name])
+
+            parser = Parser(
+                known_files=self.known_files,
+                pending_files=self.pending_files,
+                parsed_files=self.parsed_files,
+                external_namespace=external_namespace,
+                debug_lex=False,
+                debug_yacc=False,
+                debug_parsing=self._debug_parsing,
+                )
+            ast = self.parsed_files[filepath] = parser.parse_file(filepath)
+
+            # Copy non-static globals of this AST to the global namespace.
+            # If a name is already present, do not overwrite.
+            # All redeclaration errors were already emitted.
+            for name in ast.namespace:
+                if name not in ast.static_identifiers:
+                    self.global_namespace.setdefault(name, ast.namespace[name])
+
+        return ast
 
     # region Logging
     @property
@@ -255,6 +388,30 @@ class Parser:
 
         self.scope_level -= 1
         return result
+
+    def declare_include(self, literal_string: str, loc: Loc, /) -> Include:
+        """
+        Locates and parses an appropriate file based on the given strings
+        and returns an instance of :class:`Include`.
+        """
+        file = literal_string.replace('\\\\', '/').strip('"').lower()
+        if not file.endswith('.galaxy'):
+            file = f'{file}.galaxy'
+
+        for known_file in self.known_files:
+            if known_file.endswith(file):
+                filepath = realpath(known_file, strict=True)
+                break
+        else:
+            self.log_error(f'Cannot locate file {literal_string}', loc)
+            return Include(literal_string)
+
+        if filepath in self.pending_files:
+            self.log_error(f'Circular include reference for file {literal_string}', loc)
+            return Include(literal_string)
+
+        ast = self.include_file(filepath)
+        return Include(literal_string, file=filepath, ast=ast)
 
     def add_identifiable(self, node: Identifiable, /) -> bool:
         """
@@ -359,6 +516,8 @@ class Parser:
         node = self.local_namespace.get(name)
         if node is None:
             node = self.global_namespace.get(name)
+            if node is None:
+                node = self.external_namespace.get(name)
 
         return node
 
@@ -438,7 +597,7 @@ class Parser:
         Convert the given coordinates into a location.
         """
         line_start = self._lexer.lexdata.rfind('\n', 0, lexpos)
-        return Loc(lineno, lexpos - line_start)
+        return Loc(self.file, lineno, lexpos - line_start)
 
     def symbol_loc(self, symbol: LexToken | YaccSymbol, /) -> Loc:
         """
@@ -703,7 +862,7 @@ class Parser:
         """
         include : INCLUDE STRING
         """
-        p[0] = Include(p[2])
+        p[0] = self.declare_include(p[2], self.prod_loc(p))
 
     def p_static_global(self, p: YaccProduction, /) -> None:
         """
