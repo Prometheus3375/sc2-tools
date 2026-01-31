@@ -725,6 +725,12 @@ class Parser:
         'STRING':        r'"(?:[^\\\n]|\\.)*?"',
         }
 
+    __locals = locals()
+    for __k, __v in simple_tokens.items():
+        __locals[f't_{__k}'] = __v
+
+    del __locals, __k, __v
+
     precedence = (
         # https://en.cppreference.com/w/c/language/operator_precedence.html
         ('left', 'COMMA'),
