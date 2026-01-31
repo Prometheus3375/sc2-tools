@@ -252,7 +252,8 @@ class Parser:
 
     def _parse(self, file: str, text: str, /) -> AST:
         self.file = file
-        logger.info(f'Parsing file "{file}"')
+        loc = Loc(file)
+        self.log_info('Parsing is started', loc)
 
         # This parser requires tracking for grammar symbols.
         # It doesn't increase the parsing time that much (unlike debugging).
@@ -263,10 +264,11 @@ class Parser:
         else:
             result = self._parser.parseopt(text, self._lexer, debug=False, tracking=True)
 
-        logger.info(
-            f'Parsed "{file}"; '
-            f'errors: {self.error_count}, '
-            f'warnings: {self.warning_count}'
+        self.log_info(
+            f'Parsing is finished. '
+            f'Errors: {self.error_count}, '
+            f'warnings: {self.warning_count}',
+            loc,
             )
 
         return AST(
