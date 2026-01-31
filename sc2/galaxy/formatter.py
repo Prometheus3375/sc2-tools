@@ -135,7 +135,7 @@ class GalaxyFormatter(AbstractFormatter):
 
     @override
     def format_include(self, n: Include, /) -> str:
-        return f'include {n.library_name}'
+        return f'include {n.literal_string}'
 
     @override
     def format_index(self, n: Index, /) -> str:

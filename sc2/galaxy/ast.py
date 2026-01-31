@@ -246,7 +246,11 @@ class Include(Node):
     """
     An include statement.
     """
-    library_name: str
+    literal_string: str
+
+    # Meta fields
+    file: str | None = field(default=None, repr=False, compare=False, kw_only=True)
+    ast: AST | None = field(default=None, repr=False, compare=False, kw_only=True)
 
 
 @final
