@@ -1028,7 +1028,7 @@ class Parser:
 
         # Operators /= and *= do not properly work for fixed.
         # https://sc2mapster.fandom.com/wiki/Language_Overview#Types
-        if assignee.type == TypeFixed and (op is OPERATOR_ASSIGN_MUL and op is OPERATOR_ASSIGN_DIV):
+        if assignee.type == TypeFixed and (op is OPERATOR_ASSIGN_MUL or op is OPERATOR_ASSIGN_DIV):
             self.log_warning(
                 f'Assignment operator {op.literal!r} '
                 f'does not properly work for {TypeFixed.literal_name}',
