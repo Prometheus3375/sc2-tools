@@ -1,4 +1,4 @@
-Various tools for StraCraft 2 map making.
+Various tools for StarCraft 2 map making.
 
 # Installation
 
@@ -36,7 +36,7 @@ map_hash = '78b514b5abcc568c7e94cd78c55a02c9fee93d05ae86694bf488c40949d926e5'
 extractor.extract_map_by_hash(map_hash)
 ```
 
-For more control over where and want to extract use method `extract_map_contents`.
+For more control over where and what to extract use method `extract_map_contents`.
 
 ## Galaxy parser and formatter
 
